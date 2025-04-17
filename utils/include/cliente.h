@@ -1,14 +1,18 @@
-#ifndef UTILS_HELLO_H_
-#define UTILS_HELLO_H_
+#ifndef CLIENTE_H_
+#define CLIENTE_H_
 
-#include <stdlib.h>
-#include <stdio.h>
+#include<stdio.h>
+#include<stdlib.h>
+#include<signal.h>
+#include<sys/socket.h>
+#include<netdb.h>
+#include<string.h>
+#include<commons/log.h>
 
-/**
-* @brief Imprime un saludo por consola
-* @param quien Módulo desde donde se llama a la función
-* @return No devuelve nada
-*/
-void saludar(char* quien);
+int crear_conexion(char *ip, char* puerto, t_log* logger, char* server_name);
+int handshake(int socket_server,int valor_handshake,t_log* logger);
 
-#endif
+
+
+
+#endif /* CLIENTE_H_ */
