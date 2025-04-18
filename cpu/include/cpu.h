@@ -9,10 +9,16 @@ void cargar_configuracion(char* path);
 
 typedef struct  // archivo de configuracion del cpu
  {
-    char*  ip_memoria;
+    char* ip_memoria;
     char* puerto_memoria;
-    char* puerto_escucha_dispatch;
-    char* puerto_escucha_interrupt;
+    char* ip_kernel;
+    char* puerto_kernel_dispatch;
+    char* puerto_kernel_interrupt;
+    int entradas_tlb;
+    char* reemplazo_tlb;
+    int entradas_cache;
+    char* reemplazo_cache;
+    int retardo_cache;
     char* log_level;
 
 } t_config_cpu;
@@ -21,8 +27,8 @@ t_log* logger;
 t_config* config;
 t_config_cpu valores_cpu;
 
-int fd_kernel_dispatchCliente;
-int fd_kernel_interruptCliente;
+int fd_kernel_dispatch;
+int fd_kernel_interrupt;
 int fd_memoria;
 
 #endif 

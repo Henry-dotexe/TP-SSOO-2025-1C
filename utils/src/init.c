@@ -18,8 +18,8 @@ t_log* iniciar_logger(char* path, char* descripcion, char* nivel)
 
 
 void terminar_programa(int* conexiones, t_log* logger, t_config* config){
-	/* Y por ultimo, hay que liberar lo que utilizamos (conexion, log y config) 
-	  con las funciones de las commons y del TP mencionadas en el enunciado */
+	// Libera conexiones, log y config 
+	  
     for (int i = 0; conexiones[i] != -1; i++) {
         close(conexiones[i]);
     };
@@ -28,7 +28,7 @@ void terminar_programa(int* conexiones, t_log* logger, t_config* config){
 }
 
 
-void liberar_conexion(int socket_cliente) //Hace falta?
+void liberar_conexion(int socket_cliente) //TODO Hace falta?
 {
 	close(socket_cliente);
 }

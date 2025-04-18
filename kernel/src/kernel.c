@@ -1,6 +1,9 @@
 #include "../include/kernel.h"
 
 int main(int argc, char* argv[]) {
+
+    char nombre_modulo[10];
+    sprintf(nombre_modulo,"KERNEL");
     
     //------------------------------ INICIO ----------------------------//
     cargar_configuracion("../kernel.config");
@@ -12,24 +15,25 @@ int main(int argc, char* argv[]) {
 
     //Conexion cliente
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
-    if(!handshake(fd_memoria, 1, logger)){ //Si no se conoce con el servidor... //FIXME Definir valor de handshake
-        liberar_conexion(fd_memoria); 
-    }
-    //Conexiones servidor
-    fd_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
-    if(!recibir_handshake(fd_cpu_dispatch,logger)){ //Si no se conoce con el cliente...
-        liberar_conexion(fd_cpu_dispatch); 
-    }
-    //fd_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
-    
-    fd_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
-    if(!recibir_handshake(fd_io,logger)){ //Si no se conoce con el cliente...
-        liberar_conexion(fd_io); 
-    }
-    
+    handshake(fd_memoria, 1, nombre_modulo, logger);
 
-    int conexiones[] = {fd_cpu_dispatch, fd_cpu_interrupt, -1}; // Agregar -1 como valor sentinel
+    //Conexiones servidor
+    fd_server_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
+    fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU DISPATCH");
+    recibir_handshake(fd_client_cpu_dispatch, 1, nombre_modulo, logger);
+    
+    fd_server_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
+    fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU DISPATCH");
+    recibir_handshake(fd_client_cpu_interrupt, 1, nombre_modulo, logger);
+    
+    fd_server_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
+    fd_client_io = esperar_cliente(fd_server_io,logger,"CPU DISPATCH");
+    recibir_handshake(fd_client_io, 1, nombre_modulo, logger);
+    
+    /* Fin de programa */
+    int conexiones[] = {fd_server_cpu_interrupt, fd_client_cpu_interrupt, fd_server_cpu_dispatch,fd_client_cpu_dispatch, fd_memoria,fd_server_io,fd_client_io, -1}; //-1 es valor de corte
 	terminar_programa(conexiones, logger, config);
+    log_debug(logger,"Fin de programa");
     return 0;
 }
 
@@ -48,7 +52,7 @@ void cargar_configuracion(char* path) {
     valores_kernel.puerto_escucha_io = config_get_string_value(config, "PUERTO_ESCUCHA_IO");
     valores_kernel.algoritmo_corto_plazo = config_get_string_value(config, "ALGORITMO_CORTO_PLAZO");
     valores_kernel.algoritmo_largo_plazo = config_get_string_value(config, "ALGORITMO_INGRESO_A_READY");
-    valores_kernel.alfa = config_get_float_value(config, "ALFA");
+    valores_kernel.alfa = config_get_long_value(config, "ALFA");
     valores_kernel.tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
     valores_kernel.log_level = config_get_string_value(config, "LOG_LEVEL");
 }

@@ -15,7 +15,7 @@ void cargar_configuracion(char* path);
 //void inicializar_semaforos();
 
 
-typedef struct  //TODO Completar con archivo config //archivo de configuracion kernel
+typedef struct
 {
     char* ip_memoria;
     char* puerto_memoria;
@@ -29,14 +29,17 @@ typedef struct  //TODO Completar con archivo config //archivo de configuracion k
     char* log_level;
     
 
-} t_config_Kernel;
+} t_config_kernel;
 
 extern t_log* logger;
 extern t_config* config;
-extern t_config_Kernel valores_kernel;
-extern int fd_cpu_dispatch;
-extern int fd_cpu_interrupt;
+extern t_config_kernel valores_kernel;
+extern int fd_client_cpu_dispatch;
+extern int fd_client_cpu_interrupt;
+extern int fd_server_cpu_dispatch;
+extern int fd_server_cpu_interrupt;
 extern int fd_memoria;
-extern int fd_io;
+extern int fd_client_io;
+extern int fd_server_io;
 
 #endif /* KERNEL_H_ */

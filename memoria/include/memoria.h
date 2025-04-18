@@ -11,23 +11,23 @@
 #include "../../utils/include/init.h"
 #include "../../utils/include/server.h"
 
-typedef struct //FIXME Corregir // archivo de configuracion de memoria
+typedef struct
 {
     char *puerto_escucha;
-    char *ip_filesystem;
-    char *puerto_filesystem;
     int tam_memoria;
-    char *path_instrucciones;
-    int retardo_respuesta;
-    char *esquema;
-    char *algoritmo_busqueda;
-    char *particiones;
+    int tam_pagina;
+    int entradas_por_tabla;
+    int cantidad_niveles;
+    int retardo_memoria;
+    char* path_swapfile;
+    int retardo_swap;
     char *log_level;
+    char* dump_path;
 
 } t_config_memoria;
 
 void cargar_configuracion(char* path);
-int server_escuchar(char* server_name);
+//int server_escuchar(char* server_name); //Funcion para recepcion
 
 t_log* logger;
 t_config* config;
