@@ -12,11 +12,10 @@
 
 int crear_conexion(char *ip, char* puerto, t_log* logger, char* server_name);
 /** @brief Inicio de handshake de parte del cliente.
- *  @param cod_handshake Es el codigo handshake del cliente. Debe ser un numero positivo
- *  @param id_cliente Es el nombre del cliente iniciando el handshake (9 caracteres max).
+ *  @param valor_handshake Es el codigo handshake del cliente. Debe ser un numero positivo
  * 
  */
-int handshake(int socket_server,int cod_handshake,char* id_cliente,t_log* logger);
+int handshake(int socket_server,int valor_handshake,t_log* logger);
 
 
 

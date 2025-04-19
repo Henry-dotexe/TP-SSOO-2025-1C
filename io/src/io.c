@@ -2,8 +2,6 @@
 
 int main(int argc, char* argv[]) {
 
-    char nombre_modulo[10];
-    sprintf(nombre_modulo,"IO");
     //------------------------------ INICIO ----------------------------//
     cargar_configuracion("../io.config");
     logger = iniciar_logger("../log_io.log", "Modulo IO", valores_io.log_level);
@@ -11,7 +9,7 @@ int main(int argc, char* argv[]) {
     //----------------------------------- CONEXIONES -----------------------------------//
     //Iniciar como cliente 
     fd_kernel = crear_conexion(valores_io.ip_kernel, valores_io.puerto_kernel, logger, "KERNEL");
-    handshake(fd_kernel, 1, nombre_modulo, logger);
+    handshake(fd_kernel, 1, logger);
 
     /* Fin de programa */
     int conexiones[] = {fd_kernel, -1}; // Agregar -1 como valor sentinel

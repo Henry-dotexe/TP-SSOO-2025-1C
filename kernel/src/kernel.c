@@ -1,9 +1,6 @@
 #include "../include/kernel.h"
 
 int main(int argc, char* argv[]) {
-
-    char nombre_modulo[10];
-    sprintf(nombre_modulo,"KERNEL");
     
     //------------------------------ INICIO ----------------------------//
     cargar_configuracion("../kernel.config");
@@ -15,20 +12,20 @@ int main(int argc, char* argv[]) {
 
     //Conexion cliente
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
-    handshake(fd_memoria, 1, nombre_modulo, logger);
+    handshake(fd_memoria, 1, logger);
 
     //Conexiones servidor
     fd_server_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
-    fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU DISPATCH");
-    recibir_handshake(fd_client_cpu_dispatch, 1, nombre_modulo, logger);
+    fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
+    recibir_handshake(fd_client_cpu_dispatch, logger);
     
     fd_server_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
-    fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU DISPATCH");
-    recibir_handshake(fd_client_cpu_interrupt, 1, nombre_modulo, logger);
+    fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
+    recibir_handshake(fd_client_cpu_interrupt, logger);
     
     fd_server_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
-    fd_client_io = esperar_cliente(fd_server_io,logger,"CPU DISPATCH");
-    recibir_handshake(fd_client_io, 1, nombre_modulo, logger);
+    fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
+    recibir_handshake(fd_client_io, logger);
     
     /* Fin de programa */
     int conexiones[] = {fd_server_cpu_interrupt, fd_client_cpu_interrupt, fd_server_cpu_dispatch,fd_client_cpu_dispatch, fd_memoria,fd_server_io,fd_client_io, -1}; //-1 es valor de corte

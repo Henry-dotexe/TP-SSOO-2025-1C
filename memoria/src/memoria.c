@@ -2,9 +2,6 @@
 
 int main(int argc, char* argv[]) {
 
-    char nombre_modulo[10];
-    sprintf(nombre_modulo,"MEMORIA");
-
     //------------------------------ INICIO ----------------------------//
     cargar_configuracion("../memoria.config");
     logger = iniciar_logger("../log_memoria.log", "Modulo MEMORIA", valores_memoria.log_level);
@@ -13,10 +10,10 @@ int main(int argc, char* argv[]) {
     // INICIO Memoria como servidor //
     fd_memoria = iniciar_servidor(valores_memoria.puerto_escucha, logger, "MEMORIA");
     fd_kernel = esperar_cliente(fd_memoria,logger,"KERNEL");
-    recibir_handshake(fd_kernel, 1, nombre_modulo, logger);
+    recibir_handshake(fd_kernel, logger);
 
     fd_cpu = esperar_cliente(fd_memoria,logger,"CPU");
-    recibir_handshake(fd_cpu, 1, nombre_modulo, logger);
+    recibir_handshake(fd_cpu, logger);
 
     // Atender a CPU y Kernel
     //while(server_escuchar("MEMORIA")); //Funcion que estara en recepcion
