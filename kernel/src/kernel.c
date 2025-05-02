@@ -26,6 +26,15 @@ int main(int argc, char* argv[]) {
     fd_server_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
     fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
     recibir_handshake(fd_client_io, logger);
+
+    //Ejecucion de modulos del kernel
+    
+    //inicializar_semaforos();
+    //crear_hilo_planificador_corto_plazo();
+    //crear_hilo_planificador_largo_plazo();
+    escuchar_peticiones_de_CPU();
+    //escuchar_avisos_interrupcion(); //TODO Desarrollar recepcion de fd_client_cpu_interrupt
+    //escuchar_avisos_de_Memoria(); //Desarrollar comunicacion con memoria
     
     /* Fin de programa */
     int conexiones[] = {fd_server_cpu_interrupt, fd_client_cpu_interrupt, fd_server_cpu_dispatch,fd_client_cpu_dispatch, fd_memoria,fd_server_io,fd_client_io, -1}; //-1 es valor de corte

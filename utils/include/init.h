@@ -11,70 +11,35 @@
 #include<unistd.h>
 
 typedef enum {
-    //Codigos Handshakes
-    HANDSHAKE,                  // 0
-    CLIENTE_KERNEl_MEM,
-    CLIENTE_KERNEl_DISPATCH,
-    CLIENTE_KERNEl_INTERRUPT,
-    CLIENTE_CPU_MEM,
-    CLIENTE_MEM_FS,
 
-
-	//Kernel - CPU
-    PROCESAR_TID,
-    INICIAR_PROCESO,
-    INICIAR_PLANIFICACION,
-    DETENER_PLANIFICACION,
-    PROCESS_DISPATCH,            //10
-    PROCESS_INTERRUPT,
-	DEVOLUCION_TID,
-	//SYSCALLS
-    DO_DUMP_MEMORY,
-    DO_IO,
-    DO_PROCESS_CREATE,
-    DO_THREAD_CREATE,
-    DO_THREAD_JOIN,
-    DO_THREAD_CANCEL,
-    DO_MUTEX_CREATE,
-    DO_MUTEX_LOCK,               //20
-    DO_MUTEX_UNLOCK,
-    DO_THREAD_EXIT,
-    DO_PROCESS_EXIT,
-
-	//Kernel - Memoria
-    CREAR_PROCESO,
-    CREAR_HILO,
-    HACER_DUMP,
-    OK_FIN_DUMP,
-    ERROR_FIN_DUMP,
-    OK,
-    NO_OK,                        //30
-    MEMORIA_LIBERADA,
-    OK_FIN_PROCESO,
-    OK_HILO_CREADO,
-
-    FINALIZAR_PROCESO,
-    FINALIZAR_HILO,
-    OK_HILO_EXIT,
-
-	//CPU - Memoria
+	//CPU - Kernel (Syscalls)
+    INIT_PROC, //Dos parametros: nombre_archivo y tam_proceso_memoria. Solicita creacion de proceso al kernel y el proceso que la invoca sigue ejecutando.
+    EXIT, //Sin Parametros. Finaliza el proceso que la invoca.
+    DUMP_MEMORY, //Un parametro: PID_proceso. Solicita dump del proceso ejecutando a la memoria.
+    IO, //Dos parametros: nombre_modulo_IO y tiempo_ms. Solicita el uso de un modulo IO en particular por un tiempo en ms.
+	
+    //CPU - Memoria //TODO Revisar codigos necesarios para esta conexion
 	INSTRUCCIONES,
 	INTERRUPCION,
 	SOLICITUD_CONTEXTO,
-	GUARDAR_CONTEXTO,           //40
+	GUARDAR_CONTEXTO,
     ENVIAR_CONTEXTO,               
     ENVIAR_INSTR,
     READ_MEM_CPU_MEMORIA,
     WRITE_MEM_CPU_MEMORIA,
-    READ_MEM_RESPUESTA,             //45 
-
-	//Memoria - Filesystem
-    MEMORY_DUMP,
-    OK_DUMP,
-    ERROR_DUMP,                 //48 TOTAL
+    READ_MEM_RESPUESTA,
     
+	//Kernel - Memoria //TODO Revisar codigos necesarios para esta conexion
+    CREAR_PROCESO,
+    HACER_DUMP,
+    OK_FIN_DUMP,
+    ERROR_FIN_DUMP,               
+    MEMORIA_LIBERADA,
+    FINALIZAR_PROCESO,
+    OK_FIN_PROCESO
 
-	//Memoria - Filesystem :D
+    //IO - Kernel
+    
 	
 } op_code;
 

@@ -9,12 +9,6 @@
 #include <commons/collections/list.h>
 #include "planificadores.h"
 #include "recepcion.h"
-
-void cargar_configuracion(char* path);
-//void ejecutar_hilo(int pid, int tid); //??
-//void inicializar_semaforos();
-
-
 typedef struct
 {
     char* ip_memoria;
@@ -27,9 +21,28 @@ typedef struct
     float alfa;
     int tiempo_suspension;
     char* log_level;
-    
-
 } t_config_kernel;
+
+typedef struct t_PCB{
+    int pid; //Process ID
+    int program_counter;
+    int metricas_estado[7];
+    float metricas_tiempo_por_estado[7];
+    //Revisar si seran necesarios los siguientes:
+    //t_list *lista_mutex;
+    //char* nombre_archivo;
+    //int tamanio_archivo;
+}t_PCB;
+
+//General
+void cargar_configuracion(char* path);
+
+//Recepcion
+static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
+void escuchar_peticiones_de_CPU(); //En proceso //Crea un hilo de atender_CPU
+//void inicializar_semaforos(); //Para cuando se incluyan semaforos
+
+
 
 extern t_log* logger;
 extern t_config* config;
