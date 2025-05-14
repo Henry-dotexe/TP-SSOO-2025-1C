@@ -3,6 +3,15 @@
 
 #include "kernel.h"
 
+/*Funciones principales para operar los planificadores y usar el resto de funciones*/
+
+void planificador_corto_plazo(); 
+void planificador_largo_plazo();
+//void crear_hilo_planificador_largo_plazo();
+//void crear_hilo_planificador_corto_plazo();
+
+//------------------------ PLANIFICADOR LARGO PLAZO ------------------------//
+
 /*Creacion y finalizacion de procesos*/
 t_PCB* crear_pcb(char* path, int size_proceso);
 void crear_proceso_en_NEW(char* path, int size_proceso);
@@ -20,14 +29,7 @@ void inicializar_proceso();
 void bloquear_proceso(t_PCB* pcb); //Pendiente desarrollar
 void desbloquear_proceso(int pid); //Pendiente desarrollar
 
-/*Funciones principales para operar los planificadores y usar el resto de funciones*/
-
-void planificador_corto_plazo(); 
-void planificador_largo_plazo();
-//void crear_hilo_planificador_largo_plazo();
-//void crear_hilo_planificador_corto_plazo();
-
-/*Planificador de corto plazo*/
+//------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
 
 void planificar_fifo(); //Pendiente desarrollar
 void planificar_sjf(); //Pendiente desarrollar
@@ -36,9 +38,17 @@ void dispatch_proceso();
 void dispatch(); //Dispatch sin semaforo para proceso que vuelven al cpu instantaneamente
 void desalojar_proceso_en_ejecucion();
 
-//Variables
+//Manejo de CPU
+void agregar_cpu(int id_cpu, int socket_dispatch, int socket_interrupt);
+cpu_conexion_t* buscar_cpu_libre();
+
+//------------------------ VARIABLES ------------------------//
+
+//Variables globales para el kernel
+
 extern t_PCB* proceso_a_ejecutar; //Proceso proximo a ejecutar
 extern t_PCB* proceso_ejecutando; //Proceso actualmente en ejecucion en CPU
+extern t_list* lista_cpu_activas; //Lista global de instancias de CPU activas
 extern t_list* lista_PCB; //Lista de procesos activos. Aqui van los procesos cuando se inicializan.
 extern t_queue* cola_NEW; //Cola de NEW para PCBs
 extern t_list* cola_READY; //Cola de READY para PCBs

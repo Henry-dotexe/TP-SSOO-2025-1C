@@ -34,8 +34,21 @@ typedef struct t_PCB{
     //int tamanio_archivo;
 }t_PCB;
 
+typedef enum {
+    CPU_LIBRE,
+    CPU_OCUPADA
+} estado_cpu_t;
+typedef struct {
+    int id_cpu;
+    int socket_dispatch;
+    int socket_interrupt;
+    estado_cpu_t estado;
+    pthread_t hilo_atencion;
+} cpu_conexion_t;
+
 //General
 void cargar_configuracion(char* path);
+void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
 
 //Recepcion
 static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.

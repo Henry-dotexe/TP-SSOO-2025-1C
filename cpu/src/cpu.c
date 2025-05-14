@@ -18,6 +18,8 @@ int main(int argc, char* argv[]) {
 
     fd_kernel_dispatch = crear_conexion(valores_cpu.ip_kernel, valores_cpu.puerto_kernel_dispatch, logger, "KERNEL");
     handshake(fd_kernel_dispatch, identificador, logger);
+    
+    //send(fd_kernel_dispatch, &identificador, sizeof(int), 0); // Envio el id de la CPU al kernel
 
     fd_kernel_interrupt = crear_conexion(valores_cpu.ip_kernel, valores_cpu.puerto_kernel_interrupt, logger, "KERNEL");
     handshake(fd_kernel_interrupt, identificador, logger);
