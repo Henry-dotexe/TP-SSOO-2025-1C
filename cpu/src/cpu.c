@@ -2,6 +2,8 @@
 
 void cargar_configuracion(char* path);
 
+void ciclo_decode(instruccion_t* instruccion);
+
 instruccion_t parse_instruccion(char* instruccion);
 
 int main(int argc, char* argv[]) {
@@ -25,70 +27,30 @@ int main(int argc, char* argv[]) {
     handshake(fd_kernel_interrupt, identificador, logger);
     
     //----------------------------------- CICLO ---------------------------------------//
+    //TODO: Completar Fetch(), Decode() y Execute() [CHECKPOINT 2]
     int32_t PID;
     int32_t PC;
     char buffer_instruccion[30];
+
+    while(1){ // CiCLO DE LA INSTRUCCION
 
     recv(fd_kernel_dispatch, &PID, sizeof(int32_t), MSG_WAITALL);
     recv(fd_kernel_dispatch, &PC, sizeof(int32_t), MSG_WAITALL);
 
     // FETCH (posible funcion)
     // log FETCH TODO
+    log_info(logger, "CPU: FETCH - PID: %d - PC: %d", PID, PC);
     send(fd_memoria, &PC, sizeof(int32_t), 0);
     recv(fd_memoria, &buffer_instruccion, sizeof(buffer_instruccion), MSG_WAITALL);
 
     char* tok_instruccion = strtok(buffer_instruccion, " "); //Divide lo recibido de un char en tokens separados por espacio. 
     instruccion_t instruccion = parse_instruccion(tok_instruccion);
+    log_info(logger, "CPU: DECODE - Instrucción: %s", tok_instruccion);
     // DECODE (posible funcion)
-    switch (instruccion) { 
-        case NOOP: 
-            usleep(valores_cpu.retardo_cache * 1000); //Simulamos una espera
-            // TODO
-            break;
-            
-        case WRITE: // Necesita cambiar de direccion logica a fisica (MMU)
-            char* tok_direccion = strtok(NULL, " ");
-            char* tok_datos = strtok(NULL, " ");     
-            // TODO
-            break;
-
-        case READ: // Necesita cambiar de direccion logica a fisica (MMU) >  <  
-            char* tok_direccion = strtok(NULL, " ");
-            char* tok_tamanio = strtok(NULL, " "); 
-            // TODO
-            break;
-
-        case GOTO: // Necesita cambiar de direccion logica a fisica (MMU) **creo...** --> CONFIRMAR
-            char* tok_valor = strtok(NULL, " "); 
-            // TODO
-            break;
-
-        case IO: 
-            char* tok_dispositivo= strtok(NULL, " ");
-            char* tok_tiempo = strtok(NULL, " ");
-            // TODO syscall
-            break;
-
-        case INIT_PROC:
-            char* tok_archivo_instrucciones = strtok(NULL, " ");
-            char* tok_tamanio = strtok(NULL, " "); 
-            // TODO syscall
-            break;
-
-        case DUMP_MEMORY: 
-            // TODO syscall
-            break;
-
-        case EXIT: 
-            // TODO syscall
-            break;
-
-        default:
-            log_warning(logger,"La instruccion %s es desconocida", instruccion);
-            break;    
+    ciclo_decode(instruccion); // Se interpreta la instrucción (qué operación hacer y qué operandos usar).
+     // EXECUTE (posible funcion) TODO
+        
     }
-
-    // EXECUTE (posible funcion) TODO
 
     // CHECK INTERRUPT (posible funcion) TODO
 
@@ -103,7 +65,7 @@ void cargar_configuracion(char* path) {
     config = config_create(path); //Leo el archivo de configuracion
 
     if (config == NULL) {
-        perror("Archivo de configuracion de cpu no encontrado \n");
+        perror("Archivo de configuracion de cpu no encontrado \n"); 
         exit(EXIT_FAILURE);
     }
 
@@ -120,14 +82,81 @@ void cargar_configuracion(char* path) {
     valores_cpu.log_level = config_get_string_value(config,"LOG_LEVEL");
 }
 
-instruccion_t parse_instruccion(char* instruccion) {
-    if (strcmp(instruccion, "NOOP") == 0) return NOOP;
-    if (strcmp(instruccion, "WRITE") == 0) return WRITE;
-    if (strcmp(instruccion, "READ") == 0) return READ;
-    if (strcmp(instruccion, "GOTO") == 0) return GOTO;
-    if (strcmp(instruccion, "IO") == 0) return IO;
-    if (strcmp(instruccion, "INIT_PROC") == 0) return INIT_PROC;
-    if (strcmp(instruccion, "DUMP_MEMORY") == 0) return DUMP_MEMORY;
-    if (strcmp(instruccion, "EXIT") == 0) return EXIT;
+instruccion_t parse_instruccion(char* instruccion) { 
+   if instruccion     == "NOOP")  return NOOP;
+    if instruccion     == "WRITE")  return WRITE;
+    if  instruccion    == "READ") rreturn READ;
+    if  instruccion    == "NOOP") rreturn GOTO;
+    if  instruccion    == "IO") rreturn IO;
+    if  instruccion    == "INIT_PROC") rreturn INIT_PROC;
+    if instruccion     == "DUMP_MEMORY") rreturn DUMP_MEMORY;
+    if  instruccion    == "EXIT") rreturn EXIT;
     return DESCONOCIDA;
+}
+//probando con MMU
+//[entrada_nivel_1 | entrada_nivel_2 | … | entrada_nivel_X | desplazamiento]
+void mmu(direccion_logica){
+nro_página = floor(dirección_lógica / tamanio_página)
+entrada_nivel_X = floor(nro_página  / cant_entradas_tabla ^ (N - X)) % cant_entradas_tabla
+desplazamiento = dirección_lógica % tamanio_página
+}
+//
+
+void ciclo_decode(instruccion_t* instruccion) {
+    switch (instruccion) { 
+        case NOOP: 
+            // TODO:
+            log_info(logger, "CPU: EXECUTE - NOOP");
+            break;
+            // usleep(valores_cpu.retardo_cache * 1000); //Simulamos una espera
+            // TODO: esta no sería una acción a tomar en execute? por lo que estoy entendiendo,
+            // TODO: decode es para identificar si necesita cambio de l a f y hacer el cambio (mati).
+        case WRITE: // Necesita cambiar de direccion logica a fisica (MMU)
+            char* tok_direccion = strtok(NULL, " ");
+            char* tok_datos = strtok(NULL, " ");
+            log_info(logger, "CPU: EXECUTE - WRITE, %s, %s", tok_direccion, tok_datos);     
+            // TODO
+            break;
+
+        case READ: // Necesita cambiar de direccion logica a fisica (MMU) >  <  
+            char* tok_direccion = strtok(NULL, " ");
+            char* tok_tamanio = strtok(NULL, " ");
+            log_info(logger, "CPU: EXECUTE - READ, %s, %s", tok_direccion, tok_tamanio);      
+            // TODO
+            break;
+
+        case GOTO: // Necesita cambiar de direccion logica a fisica (MMU) **creo...** --> CONFIRMAR
+            char* tok_valor = strtok(NULL, " ");
+            log_info(logger, "CPU: EXECUTE - GOTO, %s", tok_valor);      
+            // TODO
+            break;
+
+        case IO: 
+            char* tok_dispositivo= strtok(NULL, " ");
+            char* tok_tiempo = strtok(NULL, " ");
+            log_info(logger, "CPU: EXECUTE - IO, %s, %s", tok_dispositivo, tok_tiempo);     
+            // TODO syscall
+            break;
+
+        case INIT_PROC:
+            char* tok_archivo_instrucciones = strtok(NULL, " ");
+            char* tok_tamanio = strtok(NULL, " ");
+            log_info(logger, "CPU: EXECUTE - INIT_PROC, %s, %s", tok_archivo_instrucciones, tok_tamanio); 
+            // TODO syscall
+            break;
+
+        case DUMP_MEMORY: 
+            // TODO syscall
+            log_info(logger, "CPU: EXECUTE - DUMP_MEMORY");
+            break;
+
+        case EXIT: 
+            // TODO syscall
+             log_info(logger, "CPU: EXECUTE - EXIT");
+            break;
+
+        default:
+            log_warning(logger,"La instruccion %s es desconocida", instruccion);
+            break;    
+    }
 }
