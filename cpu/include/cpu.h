@@ -14,11 +14,11 @@ typedef struct  // archivo de configuracion del cpu
     char* ip_kernel;
     char* puerto_kernel_dispatch;
     char* puerto_kernel_interrupt;
-    int entradas_tlb;
+    int   entradas_tlb;
     char* reemplazo_tlb;
-    int entradas_cache;
+    int   entradas_cache;
     char* reemplazo_cache;
-    int retardo_cache;
+    int   retardo_cache;
     char* log_level;
 
 } t_config_cpu;
@@ -38,6 +38,8 @@ typedef enum {
 t_log* logger;
 t_config* config;
 t_config_cpu valores_cpu;
+int32_t PC; 
+int32_t PID;
 
 int fd_kernel_dispatch;
 int fd_kernel_interrupt;
