@@ -1,7 +1,7 @@
 #include "../include/cpu.h"
 
 int execute_NOOP(void){
-    usleep(usleep(valores_cpu.retardo_cache * 1000));
+    usleep(valores_cpu.retardo_cache * 1000);
 }
 
 int execute_WRITE(int direccion_logica, char* datos) {
