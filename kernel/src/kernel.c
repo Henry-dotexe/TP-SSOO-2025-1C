@@ -17,33 +17,10 @@ int main(int argc, char* argv[]) {
     handshake(fd_memoria, 1, logger);
 
     //Conexiones servidor
-
-    //Logica para agregar todas las conexiones de instancias del CPU a una lista global de CPU activas
-    /*
-    fd_server_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
-    fd_server_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
-    while(1){ //TODO Definir valor de corte
-        //Se conectan ambos sockets a una instancia de CPU y se obtiene el id de la CPU
-        fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
-        recibir_handshake(fd_client_cpu_dispatch, logger);
-
-        recv(fd_client_cpu_dispatch, &cpu_id, sizeof(int), MSG_WAITALL); //Se espera id del cpu
-
-        fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
-        recibir_handshake(fd_client_cpu_interrupt, logger);
-        
-        agregar_cpu(cpu_id, fd_client_cpu_dispatch, fd_client_cpu_interrupt);
-    }
-    */
     
     fd_server_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
-    fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
-    recibir_handshake(fd_client_cpu_dispatch, logger);
-    
     fd_server_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
-    fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
-    recibir_handshake(fd_client_cpu_interrupt, logger);
-    
+    crear_hilos_escucha_cpu(); //Ya con esto se sigue la ejecucion del kernel sin esperar por CPU
 
     fd_server_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
     fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
@@ -96,13 +73,86 @@ void destruir_listas(){
     //list_destroy_and_destroy_elements(cola_SUSPENDED_BLOCKED, liberar_elemento);
     //list_destroy_and_destroy_elements(cola_SUSPENDED_READY, liberar_elemento);
 }
-/*
-void ejecutar_hilo(int pid, int tid)
-{
-    t_paquete* paquete = crear_paquete(PROCESAR_TID);
-    agregar_a_paquete(paquete, &pid, sizeof(int));
-    agregar_a_paquete(paquete, &tid, sizeof(int));
-    enviar_paquete(paquete, fd_cpu_dispatch);
-    eliminar_paquete(paquete);
+
+cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) { 
+    
+    void* buscar_cpu_por_id(void* elemento) {
+        cpu_conexion_t* cpu = (cpu_conexion_t*) elemento;
+        return cpu->id_cpu == id_cpu;
+    };
+    
+    cpu_conexion_t* cpu = list_find(lista_cpu_activas, (void*) buscar_cpu_por_id); //Busca la CPU por id y la retorna. Retorna NULL si no existe
+
+    if (cpu == NULL) { //Si no existe la CPU, se crea
+        cpu = malloc(sizeof(cpu_conexion_t));
+        cpu->id_cpu = id_cpu;
+        cpu->socket_dispatch = -1;
+        cpu->socket_interrupt = -1;
+        cpu->estado = CPU_LIBRE;
+        cpu->registrada = false;
+        cpu->hilo_atencion = 0;
+        //mutex
+        list_add(lista_cpu_activas, cpu);
+        //mutex
+        log_debug(logger, "CPU %d agregada a la lista", cpu->id_cpu);
+    }
+
+    return cpu;
 }
-*/
+
+void registrar_cpu(cpu_conexion_t* cpu) {
+    //Ambos hilos de escucha de CPU ejecutan esta funcion al recibir un socket
+    //Si la CPU ya tiene ambos sockets, se marca como registrada y se crea el hilo de atencion. Si no esta completa, no se hace nada
+    if (cpu->socket_dispatch > 0 && cpu->socket_interrupt > 0 && !cpu->registrada) {
+        cpu->registrada = true;
+        log_debug(logger, "CPU %d registrada y lista para usarse", cpu->id_cpu);
+        crear_hilo_atencion_cpu(cpu); //Se crea hilo de atencion de dispatch para ese CPU
+    }
+}
+
+void crear_hilo_atencion_cpu(cpu_conexion_t* cpu) {
+    pthread_create(&cpu->hilo_atencion, NULL, (void*) atender_CPU, (void*) cpu); //Se crea hilo de atencion de dispatch para ese CPU
+    pthread_detach(cpu->hilo_atencion); //Se separa el hilo para que no se quede esperando
+    log_debug(logger, "Hilo de atencion creado para CPU %d", cpu->id_cpu);
+}
+
+void crear_hilos_escucha_cpu() {
+    pthread_t hilo_dispatch, hilo_interrupt;
+    //Cada hilo va a estar permanentemente escuchando su socket de la CPU
+    pthread_create(&hilo_dispatch, NULL, (void*) aceptar_dispatch, NULL);
+    pthread_detach(hilo_dispatch);
+
+    pthread_create(&hilo_interrupt, NULL, (void*) aceptar_interrupt, NULL);
+    pthread_detach(hilo_interrupt);
+    log_debug(logger, "Hilos de escucha de CPU creados");
+}
+
+void* aceptar_dispatch(void* _) {
+
+    while (1) {
+        fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
+
+        int id_cpu;
+        recv(fd_client_cpu_dispatch, &id_cpu, sizeof(int), MSG_WAITALL);
+
+        cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
+        cpu->socket_dispatch = fd_client_cpu_dispatch;
+        log_debug(logger, "Socket dispatch registrado para CPU %d", cpu->id_cpu);
+        registrar_cpu(cpu); //Si ya tiene interrupt, marca la cpu como registrada para ser usada
+    }
+}
+
+void* aceptar_interrupt(void* _) {
+
+    while (1) {
+        fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
+
+        int id_cpu;
+        recv(fd_client_cpu_interrupt, &id_cpu, sizeof(int), MSG_WAITALL);
+
+        cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
+        cpu->socket_interrupt = fd_client_cpu_interrupt;
+        log_debug(logger, "Socket interrupt registrado para CPU %d", cpu->id_cpu);
+        registrar_cpu(cpu); //Si ya tiene dispatch, marca la cpu como registrada para ser usada
+    }
+}

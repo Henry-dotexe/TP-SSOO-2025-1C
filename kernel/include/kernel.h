@@ -8,7 +8,7 @@
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
 #include "planificadores.h"
-#include "recepcion.h"
+#include "declaraciones.h"
 typedef struct
 {
     char* ip_memoria;
@@ -42,18 +42,27 @@ typedef struct {
     int id_cpu;
     int socket_dispatch;
     int socket_interrupt;
-    estado_cpu_t estado;
-    pthread_t hilo_atencion;
+    estado_cpu_t estado; //Estado de la CPU
+    bool registrada; //Indica si la CPU ya se registro correctamente en el kernel
+    pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia CPU (Dispatch)
 } cpu_conexion_t;
 
 //General
 void cargar_configuracion(char* path);
 void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
+void crear_hilos_escucha_cpu(); //Crea los hilos de escucha de CPU por dispatch e interrupt
+//void inicializar_semaforos(); //Para cuando se incluyan semaforos
 
-//Recepcion
+//Conexion con CPU
+void* aceptar_dispatch(void* _); //Funcion para hilo que escucha el socket de dispatch
+void* aceptar_interrupt(void* _); //Funcion para hilo que escucha el socket de interrupt
+cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de CPU activas. Si no existe, la crea. Retorna la CPU encontrada o creada.
+void registrar_cpu(cpu_conexion_t* cpu); //Marca la CPU como registrada si tiene los dos sockets y la agrega a la lista de CPU activas
+void crear_hilo_atencion_cpu(cpu_conexion_t* cpu); //Recibe CPU creada y crea hilo para atenderla
+
+//Recepcion de CPU
 static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
 void escuchar_peticiones_de_CPU(); //En proceso //Crea un hilo de atender_CPU
-//void inicializar_semaforos(); //Para cuando se incluyan semaforos
 
 
 

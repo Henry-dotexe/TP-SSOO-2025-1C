@@ -1,7 +1,7 @@
 #include "../include/kernel.h"
 
 static void atender_CPU(void* arg){
-
+    //FIXME El argumento recibido es el socket de la CPU que se esta atendiendo. Corregir los sockets de abajo
     //Se setea para empezar a escuchar
     op_code cod_op;
     int control_key =1;

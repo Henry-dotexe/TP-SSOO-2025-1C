@@ -39,8 +39,8 @@ void dispatch(); //Dispatch sin semaforo para proceso que vuelven al cpu instant
 void desalojar_proceso_en_ejecucion();
 
 //Manejo de CPU
-void agregar_cpu(int id_cpu, int socket_dispatch, int socket_interrupt);
-cpu_conexion_t* buscar_cpu_libre();
+
+cpu_conexion_t* buscar_cpu_libre(); 
 
 //------------------------ VARIABLES ------------------------//
 
