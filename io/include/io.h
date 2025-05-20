@@ -3,6 +3,8 @@
 
 #include "../../utils/include/init.h"
 #include "../../utils/include/cliente.h"
+#include <pthread.h>
+
 
 //Estructura para archivo config
 typedef struct {
@@ -11,6 +13,13 @@ typedef struct {
     char* log_level;
     
 } t_config_io;
+
+typedef struct{
+    int pid; //PCB del proceso que solicito IO
+    int tiempo_io; //en milisegundos
+}t_peticion_io;
+
+void atender_peticiones_kernel();
 
 extern t_log* logger;
 extern t_config* config;

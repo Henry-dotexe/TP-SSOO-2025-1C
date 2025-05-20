@@ -21,13 +21,9 @@ int main(int argc, char* argv[]) {
     
     fd_server_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
     fd_server_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
-    
     fd_server_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
-    fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
-    recibir_handshake(fd_client_io, logger);
-    
+
     //Ejecucion de modulos del kernel
-    
     crear_hilos_escucha_cpu(); //Se crean los hilos de escucha de CPU por dispatch e interrupt
     crear_hilo_escucha_io(); //Se crea el hilo de escucha de IO
 
@@ -141,6 +137,7 @@ void crear_hilo_escucha_io(){
 void *aceptar_io(void* _){
     while (1) {
         fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
+        recibir_handshake(fd_client_io, logger);
         //Recibo el id de IO para identificarla
         char nombre_dispositivo[64];
         recv(socket, nombre_dispositivo, sizeof(nombre_dispositivo), MSG_WAITALL);
@@ -149,7 +146,10 @@ void *aceptar_io(void* _){
         io_conexion_t* io = crear_io();
         io->socket = fd_client_io;
         io->nombre = strdup(nombre_dispositivo);
+
         list_add(lista_io_activas, io);
+        crear_hilo_atencion_io(io); //Se crea hilo de atencion para el dispositivo
+        
         log_debug(logger, "Dispositivo IO %s agregado a la lista", io->nombre);
     }
 }
@@ -157,8 +157,37 @@ void *aceptar_io(void* _){
 io_conexion_t* crear_io(){
     io_conexion_t* io = malloc(sizeof(io_conexion_t)); //TODO Duda: Se puede desconectar un IO a mitad de la ejecucion? En tal caso debe haber logica para liberar estructuras estas estructuras. 
     io->socket = -1;
+    io->cola_io = queue_create(); //Creo la cola de espera del IO
     //TODO Chequear si no se necesita nada mas
     return io;
+}
+
+void atender_io(void* arg){ //TODO Completar logica de atencion de IO
+    io_conexion_t* io = (io_conexion_t*) arg;
+    log_debug(logger, "Atendiendo IO %s", io->nombre);
+    
+    while(1) {
+        //Primero chequeo si hay peticiones en la cola de espera
+        if(!queue_is_empty(io->cola_io)) { //Si la cola de espera tiene elementos se desbloquea el primer PCB de la cola
+            //mutex
+            t_peticion_io peticion = queue_pop(io->cola_io); //Desencolar el primer PCB de la cola
+            //mutex
+            send(dispositivo_io->socket, &peticion, sizeof(t_peticion_io), 0); //Envio la peticion al dispositivo IO
+        }
+        //Recibo respuesta del IO (debe ser IO_TERMINADA si termino de ejecutar alguna peticion)
+        int respuesta;
+        recv(io->socket, &respuesta, sizeof(int), MSG_WAITALL); //Espera por peticiones
+        if(respuesta == IO_TERMINADA) {
+            log_info(logger, "## PID: %d - Fin de IO", peticion.pid);
+        }
+    }
+
+}
+
+void crear_hilo_atencion_io(io_conexion_t* io) {
+    pthread_create(&io->hilo_atencion, NULL, (void*) atender_io, (void*) io); //Se crea hilo de atencion para el dispositivo
+    pthread_detach(io->hilo_atencion); //Se separa el hilo para que no se quede esperando
+    log_debug(logger, "Hilo de atencion creado para IO %s", io->nombre);
 }
 
 void* aceptar_dispatch(void* _) {

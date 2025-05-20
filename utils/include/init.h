@@ -36,10 +36,10 @@ typedef enum {
     ERROR_FIN_DUMP,               
     MEMORIA_LIBERADA,
     FINALIZAR_PROCESO,
-    OK_FIN_PROCESO
+    OK_FIN_PROCESO,
 
     //IO - Kernel
-    
+    IO_TERMINADA   //20
 	
 } op_code;
 

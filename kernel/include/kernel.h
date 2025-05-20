@@ -23,9 +23,17 @@ typedef struct
     char* log_level;
 } t_config_kernel;
 
+typedef enum {
+    NEW,
+    READY,
+    EXEC,
+    BLOCKED,
+    EXIT
+} t_estado_proceso;
 typedef struct t_PCB{
     int pid; //Process ID
     int program_counter;
+    t_estado_proceso estado; //Estado del proceso
     int metricas_estado[7];
     float metricas_tiempo_por_estado[7];
     //Revisar si seran necesarios los siguientes:
@@ -52,21 +60,29 @@ typedef struct {
 typedef struct {
     char* nombre; // Ej: "DISCO"
     int socket;
-    pthread_t hilo_atencion; // Que escucha por respuestas
+    int pid_ejecutando; //PID del proceso que esta usando el IO. Si es 0 es porque no hay ningun proceso usando el IO
+    t_queue* cola_io; //Cola de peticiones de IO. Contiene los procesos que estan esperando por el IO junto al tiempo solicitado
+    pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia IO
 } io_conexion_t;
 
-t_list* lista_io_activas;
+typedef struct{
+    int pid; //PCB del proceso que solicito IO
+    int tiempo_io; //en milisegundos
+}t_peticion_io;
 
 //General
 void cargar_configuracion(char* path);
 void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
 void crear_hilos_escucha_cpu(); //Crea los hilos de escucha de CPU por dispatch e interrupt
-void crear_hilo_escucha_io(); //Crea el hilo de escucha de IO
+void crear_hilo_escucha_io(); //Crea el hilo de escucha para dispositivos IO
 //void inicializar_semaforos(); //Para cuando se incluyan semaforos
 
 //Conexion con IO
 void* aceptar_io(void* _); //Funcion para hilo que escucha el socket de IO
 io_conexion_t* crear_io(); //Busca un IO en la lista de IO activas. Si no existe, la crea. Retorna el IO encontrado o creado.
+void crear_hilo_atencion_io(io_conexion_t* io); //Recibe IO creada y crea hilo para atenderla
+void atender_io(void* arg); //Contiene la logica para atender a un dispositivo IO y manejar su cola de bloqueados
+io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo); //Busca un IO por nombre en la lista de IO activas. Si existe lo retornar, si no existe retorna NULL
 
 //Conexion con CPU
 void* aceptar_dispatch(void* _); //Funcion para hilo que escucha el socket de dispatch
