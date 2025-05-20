@@ -6,6 +6,8 @@
 //#include "recepcion.h"
 //#include "declaraciones.h""
 void cargar_configuracion(char* path);
+void ciclo_decode_y_execute(char* buffer_instruccion);
+instruccion_t parse_instruccion(char* instruccion);
 
 typedef struct  // archivo de configuracion del cpu
  {
@@ -44,5 +46,6 @@ int32_t PID;
 int fd_kernel_dispatch;
 int fd_kernel_interrupt;
 int fd_memoria;
+
 
 #endif 

@@ -2,12 +2,6 @@
 #include "../include/mmu.h"
 #include "../include/execute_instructions.h"
 
-void cargar_configuracion(char* path);
-
-void ciclo_decode_y_execute(char* buffer_instruccion);
-
-instruccion_t parse_instruccion(char* instruccion);
-
 int main(int argc, char* argv[]) {
     
     //----------------------------------- INICIO ----------------------------------------//
@@ -36,8 +30,8 @@ int main(int argc, char* argv[]) {
     while(1){ // CiCLO DE LA INSTRUCCION
 
         if (check_interrupt()) {
-            log_info(logger, "CPU: Interrupción recibida");
-            // Esperar nueva instrucción del kernel
+            log_info(logger, "## Llega interrupción al puerto Interrupt");
+            // Esperar nueva instruccion del kernel
            continue;
         }   
 
@@ -45,12 +39,12 @@ int main(int argc, char* argv[]) {
         recv(fd_kernel_dispatch, &PC, sizeof(int32_t), MSG_WAITALL);
 
         // FETCH (posible funcion)
-        log_info(logger, "CPU: FETCH - PID: %d - PC: %d", PID, PC); // log FETCH TODO
+        log_info(logger, "## PID: %d - FETCH - Program Counter: %d", PID, PC); // log FETCH TODO
         send(fd_memoria, &PC, sizeof(int32_t), 0);
         recv(fd_memoria, &buffer_instruccion, sizeof(buffer_instruccion), MSG_WAITALL);
         
         // DECODE (posible funcion)
-        ciclo_decode_y_execute(buffer_instruccion); // Se interpreta la instrucción (qué operación hacer y qué operandos usar).
+        ciclo_decode_y_execute(buffer_instruccion); // Se interpreta la instruccion (que operacion hacer y que operandos usar).
         
     }
 
@@ -96,41 +90,26 @@ instruccion_t parse_instruccion(char* instruccion) {
     return DESCONOCIDA;
 }
 
-//probando con MMU
-//[entrada_nivel_1 | entrada_nivel_2 | … | entrada_nivel_X | desplazamiento]
-//int mmu(char* tok_direccion_logica){
-//    int direccion_logica = atoi(tok_direccion_logica);
-//    
-//    int nro_pagina = floor(direccion_logica / tamanio_pagina);
-//    int entrada_nivel_X = floor(nro_pagina  / cant_entradas_tabla ^ (N - X)) % cant_entradas_tabla;
-//    int desplazamiento = direccion_logica % tamanio_pagina;
-//}
-//
-
 void ciclo_decode_y_execute(char *buffer_instruccion) {
     char *tok_direccion_logica, *tok_datos, *tok_tamanio, *tok_valor, *tok_dispositivo, *tok_tiempo, *tok_archivo_instrucciones; 
     int direccion_fisica, tamanio, valor, tiempo;
 
     char* tok_instruccion = strtok(buffer_instruccion, " "); //Divide lo recibido de un char en tokens separados por espacio. 
     instruccion_t instruccion = parse_instruccion(tok_instruccion);
-    log_info(logger, "CPU: DECODE - Instrucción: %s", tok_instruccion);
+    log_info(logger, "CPU: DECODE - Instruccion: %s", tok_instruccion);
     
     switch (instruccion) {
-        case NOOP: 
-            log_info(logger, "CPU: EXECUTE - NOOP");
-            
-            execute_NOOP();
-            // usleep(valores_cpu.retardo_cache * 1000); //Simulamos una espera
-            // TODO: esta no sería una acción a tomar en execute? por lo que estoy entendiendo,
-            // TODO: decode es para identificar si necesita cambio de l a f y hacer el cambio (mati).
+        
+        case NOOP:
+
+            execute_NOOP(valores_cpu.retardo_cache);
             break;
 
         case WRITE: // Necesita cambiar de direccion logica a fisica (MMU)
             tok_direccion_logica = strtok(NULL, " ");
             tok_datos = strtok(NULL, " ");
-            direccion_fisica = mmu(tok_direccion_logica); // TODO: Implementar traducción de dirección lógica a física usando MMU
+            direccion_fisica = mmu(tok_direccion_logica); // TODO: Implementar traduccion de direccion logica a fisica usando MMU
 
-            log_info(logger, "CPU: EXECUTE - WRITE, %s, %s", tok_direccion_logica, tok_datos);
             execute_WRITE(direccion_fisica, tok_datos);
             break;
 
@@ -138,9 +117,8 @@ void ciclo_decode_y_execute(char *buffer_instruccion) {
             tok_direccion_logica = strtok(NULL, " ");
             tok_tamanio = strtok(NULL, " ");
             tamanio = atoi(tok_tamanio);
-            direccion_fisica = mmu(tok_direccion_logica); // TODO: Implementar traducción de dirección lógica a física usando MMU
+            direccion_fisica = mmu(tok_direccion_logica); // TODO: Implementar traduccion de direccion logica a fisica usando MMU
             
-            log_info(logger, "CPU: EXECUTE - READ, %s, %s", tok_direccion_logica, tok_tamanio);
             execute_READ(direccion_fisica, tamanio);      
             break;
 
@@ -148,7 +126,6 @@ void ciclo_decode_y_execute(char *buffer_instruccion) {
             tok_valor = strtok(NULL, " ");
             valor = atoi(tok_valor);
             
-            log_info(logger, "CPU: EXECUTE - GOTO, %s", tok_valor);
             execute_GOTO(valor);      
             break;
 
@@ -157,7 +134,6 @@ void ciclo_decode_y_execute(char *buffer_instruccion) {
             tok_tiempo = strtok(NULL, " ");
             tiempo = atoi(tok_tiempo);
             
-            log_info(logger, "CPU: EXECUTE - IO, %s, %s", tok_dispositivo, tok_tiempo);
             execute_IO(tok_dispositivo, tiempo); // TODO syscall
             break;
 
@@ -166,19 +142,16 @@ void ciclo_decode_y_execute(char *buffer_instruccion) {
             tok_tamanio = strtok(NULL, " ");
             tamanio = atoi(tok_tamanio);
             
-            log_info(logger, "CPU: EXECUTE - INIT_PROC, %s, %s", tok_archivo_instrucciones, tok_tamanio); 
             excute_INIT_PROC(tok_archivo_instrucciones, tamanio); // TODO syscall
             break;
 
         case DUMP_MEMORY: 
-            
-            log_info(logger, "CPU: EXECUTE - DUMP_MEMORY");
+
             execute_DUMP_MEMORY(); // TODO syscall
             break;
 
         case EXIT:
-            
-            log_info(logger, "CPU: EXECUTE - EXIT");
+
             execute_EXIT(); // TODO syscall
             break;
 

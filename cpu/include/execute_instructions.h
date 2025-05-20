@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-int execute_NOOP(void);
+int execute_NOOP(int retardo_cache);
 int execute_WRITE(int direccion_logica, char* datos);
 int execute_READ(int direccion_logica, int tamanio);
 int execute_GOTO(int direccion_logica);

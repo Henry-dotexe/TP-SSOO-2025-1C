@@ -42,6 +42,7 @@ int mmu(int direccion_logica); // Realiza el cambio de direccion fisica a direcc
 void inicializar_mmu(void); // inicializa la mmu no recibe ningun parametro
 void terminar_mmu(void); // termina de utilizar la mmu
 int buscar_en_tlb(int pagina, int pid);
+void reemplazar_en_tlb(int pagina, int marco, int pid);
 
 
 #endif
