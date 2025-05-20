@@ -12,27 +12,29 @@ int main(int argc, char* argv[]) {
     
     //----------------------------------- CONEXIONES -----------------------------------//
 
-    //Conexion cliente
+    //Conexion como cliente
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
     handshake(fd_memoria, 1, logger);
+    //TODO Duda: Debe cortarse la conexion ahora para que pueda iniciarse nuevamente por cada peticion segun la consigna? O se elimina la conexion inicial y solo se conecta por las peticiones?
 
-    //Conexiones servidor
+    //Conexiones como servidor
     
     fd_server_cpu_dispatch = iniciar_servidor(valores_kernel.puerto_escucha_dispatch, logger, "KERNEL - CPU DISPATCH");
     fd_server_cpu_interrupt = iniciar_servidor(valores_kernel.puerto_escucha_interrupt, logger, "KERNEL - CPU INTERRUPT");
-    crear_hilos_escucha_cpu(); //Ya con esto se sigue la ejecucion del kernel sin esperar por CPU
-
+    
     fd_server_io = iniciar_servidor(valores_kernel.puerto_escucha_io, logger, "KERNEL - IO");
     fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
     recibir_handshake(fd_client_io, logger);
-
+    
     //Ejecucion de modulos del kernel
+    
+    crear_hilos_escucha_cpu(); //Se crean los hilos de escucha de CPU por dispatch e interrupt
+    crear_hilo_escucha_io(); //Se crea el hilo de escucha de IO
+
     //inicializar_semaforos();
     //crear_hilo_planificador_corto_plazo();
-    //crear_hilo_planificador_largo_plazo();
-    escuchar_peticiones_de_CPU();
-    //escuchar_avisos_interrupcion(); //TODO Desarrollar recepcion de fd_client_cpu_interrupt
-    //escuchar_avisos_de_Memoria(); //Desarrollar comunicacion con memoria
+    //crear_hilo_planificador_largo_plazo(); 
+    //
     
     /* Fin de programa */
     destruir_listas();
@@ -66,6 +68,7 @@ void destruir_listas(){
     void liberar_elemento(void* elemento) {
         free(elemento);
     };
+    //TODO Completar liberacion de listas segun avance desarrollo. Considerar liberacion de sub-listas en caso de haberlas.
     list_destroy_and_destroy_elements(lista_cpu_activas, liberar_elemento);
     //list_destroy_and_destroy_elements(lista_PCB, liberar_elemento);
     //list_destroy_and_destroy_elements(cola_READY, liberar_elemento);
@@ -84,7 +87,7 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
     cpu_conexion_t* cpu = list_find(lista_cpu_activas, (void*) buscar_cpu_por_id); //Busca la CPU por id y la retorna. Retorna NULL si no existe
 
     if (cpu == NULL) { //Si no existe la CPU, se crea
-        cpu = malloc(sizeof(cpu_conexion_t));
+        cpu = malloc(sizeof(cpu_conexion_t)); //TODO Duda: Se puede desconectar una cpu a mitad de la ejecucion? En tal caso debe haber logica para liberar estructuras estas estructuras. 
         cpu->id_cpu = id_cpu;
         cpu->socket_dispatch = -1;
         cpu->socket_interrupt = -1;
@@ -94,6 +97,7 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
         //mutex
         list_add(lista_cpu_activas, cpu);
         //mutex
+
         log_debug(logger, "CPU %d agregada a la lista", cpu->id_cpu);
     }
 
@@ -127,14 +131,47 @@ void crear_hilos_escucha_cpu() {
     log_debug(logger, "Hilos de escucha de CPU creados");
 }
 
+void crear_hilo_escucha_io(){
+    pthread_t hilo_io;
+    pthread_create(&hilo_io, NULL, (void*) aceptar_io, NULL);
+    pthread_detach(hilo_io);
+    log_debug(logger, "Hilo de escucha de IO creado");
+}
+
+void *aceptar_io(void* _){
+    while (1) {
+        fd_client_io = esperar_cliente(fd_server_io,logger,"IO");
+        //Recibo el id de IO para identificarla
+        char nombre_dispositivo[64];
+        recv(socket, nombre_dispositivo, sizeof(nombre_dispositivo), MSG_WAITALL);
+        
+        //Creacion de la estructura de IO
+        io_conexion_t* io = crear_io();
+        io->socket = fd_client_io;
+        io->nombre = strdup(nombre_dispositivo);
+        list_add(lista_io_activas, io);
+        log_debug(logger, "Dispositivo IO %s agregado a la lista", io->nombre);
+    }
+}
+
+io_conexion_t* crear_io(){
+    io_conexion_t* io = malloc(sizeof(io_conexion_t)); //TODO Duda: Se puede desconectar un IO a mitad de la ejecucion? En tal caso debe haber logica para liberar estructuras estas estructuras. 
+    io->socket = -1;
+    //TODO Chequear si no se necesita nada mas
+    return io;
+}
+
 void* aceptar_dispatch(void* _) {
 
     while (1) {
         fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
-
+        //TODO Duda: se recibe handshake por cada CPU? O se crea logica para reconocimiento mediante la recepcion del id de CPU?
+        
+        //Recibo el id de CPU para identificarla
         int id_cpu;
         recv(fd_client_cpu_dispatch, &id_cpu, sizeof(int), MSG_WAITALL);
 
+        //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
         cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
         cpu->socket_dispatch = fd_client_cpu_dispatch;
         log_debug(logger, "Socket dispatch registrado para CPU %d", cpu->id_cpu);
@@ -147,9 +184,11 @@ void* aceptar_interrupt(void* _) {
     while (1) {
         fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
 
+        //Recibo el id de CPU para identificarla
         int id_cpu;
         recv(fd_client_cpu_interrupt, &id_cpu, sizeof(int), MSG_WAITALL);
 
+        //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
         cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
         cpu->socket_interrupt = fd_client_cpu_interrupt;
         log_debug(logger, "Socket interrupt registrado para CPU %d", cpu->id_cpu);

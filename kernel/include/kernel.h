@@ -34,6 +34,7 @@ typedef struct t_PCB{
     //int tamanio_archivo;
 }t_PCB;
 
+//Estructuras para administracion de CPUs
 typedef enum {
     CPU_LIBRE,
     CPU_OCUPADA
@@ -47,11 +48,25 @@ typedef struct {
     pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia CPU (Dispatch)
 } cpu_conexion_t;
 
+//Estructuras para administracion de IO
+typedef struct {
+    char* nombre; // Ej: "DISCO"
+    int socket;
+    pthread_t hilo_atencion; // Que escucha por respuestas
+} io_conexion_t;
+
+t_list* lista_io_activas;
+
 //General
 void cargar_configuracion(char* path);
 void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
 void crear_hilos_escucha_cpu(); //Crea los hilos de escucha de CPU por dispatch e interrupt
+void crear_hilo_escucha_io(); //Crea el hilo de escucha de IO
 //void inicializar_semaforos(); //Para cuando se incluyan semaforos
+
+//Conexion con IO
+void* aceptar_io(void* _); //Funcion para hilo que escucha el socket de IO
+io_conexion_t* crear_io(); //Busca un IO en la lista de IO activas. Si no existe, la crea. Retorna el IO encontrado o creado.
 
 //Conexion con CPU
 void* aceptar_dispatch(void* _); //Funcion para hilo que escucha el socket de dispatch
@@ -65,10 +80,24 @@ static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls 
 void escuchar_peticiones_de_CPU(); //En proceso //Crea un hilo de atender_CPU
 
 
+//------------------------ VARIABLES GLOBALES ------------------------//
 
+//Generales
 extern t_log* logger;
 extern t_config* config;
 extern t_config_kernel valores_kernel;
+
+//Variables operativas
+extern t_list* lista_cpu_activas; //Lista de instancias de CPU activas
+extern t_list* lista_io_activas; //Lista de instancias de IO activas
+extern t_list* lista_PCB; //Lista de procesos activos. Aqui van todos los procesos cuando se inicializan y sirve como registro global de procesos.
+extern t_queue* cola_NEW; //Cola de NEW para PCBs
+extern t_list* cola_READY; //Cola de READY para PCBs
+extern t_list* lista_BLOCKED; //Lista de procesos bloqueados. Sin orden especifico. Se maneja con bloquear_hilo() y desbloquear_hilo().
+//extern t_list* cola_SUSPENDED_BLOCKED;
+//extern t_list* cola_SUSPENDED_READY;
+
+//Sockets
 extern int fd_client_cpu_dispatch;
 extern int fd_client_cpu_interrupt;
 extern int fd_server_cpu_dispatch;

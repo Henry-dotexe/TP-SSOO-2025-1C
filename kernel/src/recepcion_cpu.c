@@ -51,7 +51,7 @@ static void atender_CPU(void* arg){
     }
 }
 
-void escuchar_peticiones_de_CPU() { //TODO Confirmar funcionamiento
+void escuchar_peticiones_de_CPU() { //TODO Confirmar si es necesaria
     pthread_t hilo_atencion_CPU;
     pthread_create(&hilo_atencion_CPU, NULL, (void*) atender_CPU, NULL);
     pthread_detach(hilo_atencion_CPU);

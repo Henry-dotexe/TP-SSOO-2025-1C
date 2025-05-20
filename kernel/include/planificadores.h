@@ -42,18 +42,10 @@ void desalojar_proceso_en_ejecucion();
 
 cpu_conexion_t* buscar_cpu_libre(); 
 
-//------------------------ VARIABLES ------------------------//
-
-//Variables globales para el kernel
+//------------------------ VARIABLES GLOBALES ------------------------//
 
 extern t_PCB* proceso_a_ejecutar; //Proceso proximo a ejecutar
 extern t_PCB* proceso_ejecutando; //Proceso actualmente en ejecucion en CPU
-extern t_list* lista_cpu_activas; //Lista global de instancias de CPU activas
-extern t_list* lista_PCB; //Lista de procesos activos. Aqui van los procesos cuando se inicializan.
-extern t_queue* cola_NEW; //Cola de NEW para PCBs
-extern t_list* cola_READY; //Cola de READY para PCBs
-extern t_list* lista_BLOCKED; //Lista de procesos bloqueados. Sin orden especifico. Se maneja con bloquear_hilo() y desbloquear_hilo().
-//extern t_list* cola_SUSPENDED_BLOCKED;
-//extern t_list* cola_SUSPENDED_READY;
+
 
 #endif /* PLANIFICADORES_H_ */
