@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
     send(fd_kernel, nombre_dispositivo, sizeof(nombre_dispositivo), 0); //Envio de nombre_dispositivo al kernel
 
     //Atencion de pedidos del Kernel
-    void atender_peticiones_kernel();
+    atender_peticiones_kernel();
 
     /* Fin de programa */
     int conexiones[] = {fd_kernel, -1}; // Agregar -1 como valor sentinel
@@ -40,8 +40,8 @@ void cargar_configuracion(char* path) {
 
 void atender_peticiones_kernel() {
     //TODO Definir condicion de corte
+    t_peticion_io peticion;
     while (1) {
-        t_peticion_io peticion;
         log_debug(logger, "Esperando peticion de IO del kernel");
         int recibido = recv(fd_kernel, &peticion, sizeof(t_peticion_io), MSG_WAITALL); //Espera por peticiones
         if (recibido <= 0) {

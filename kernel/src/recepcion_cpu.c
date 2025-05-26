@@ -22,14 +22,18 @@ static void atender_CPU(void* arg){
         switch (cod_op) { 
 
             case INIT_PROC: //TODO Desarrollar syscall
-                
+                //Logica creacion de proceso (Cola NEW)
+
                 break;
 
             case EXIT: //TODO Desarrollar syscall
-                
+                //...
+                avisar_finalizacion_proceso(proceso_recibido->pid); //Aviso a memoria que el proceso finalizo
+                log_debug(logger, "Se finaliza el proceso con PID %d", proceso_recibido->pid);
+
                 break;
 
-            case DUMP_MEMORY: //TODO Desarrollar syscall
+            case DUMP_MEMORY: //TODO 3er Checkpoint: Desarrollar syscall
                 
                 break;
 
@@ -63,7 +67,7 @@ static void atender_CPU(void* arg){
                         queue_push(dispositivo_io->cola_io, peticion_io); //Agrego la peticion a la cola de espera
                         //mutex
 
-                        proceso_recibido->estado = BLOCKED; //Seteo el estado del proceso a BLOCKED (IO)
+                        bloquear_proceso(proceso_recibido); //Bloqueo el proceso en la cola de bloqueados
                         log_debug(logger, "Se agrega el PID %d a la cola de espera del dispositivo IO %s", pid_recibido, nombre_dispositivo);
                     }
 
@@ -81,12 +85,6 @@ static void atender_CPU(void* arg){
                 break;    
         }
     }
-}
-
-void escuchar_peticiones_de_CPU() { //TODO Confirmar si es necesaria
-    pthread_t hilo_atencion_CPU;
-    pthread_create(&hilo_atencion_CPU, NULL, (void*) atender_CPU, NULL);
-    pthread_detach(hilo_atencion_CPU);
 }
 
 io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo) {

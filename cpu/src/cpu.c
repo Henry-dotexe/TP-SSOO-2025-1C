@@ -43,7 +43,7 @@ int main(int argc, char* argv[]) {
         // FETCH (posible funcion)
         log_info(logger, "## PID: %d - FETCH - Program Counter: %d", PID, PC); // log FETCH TODO
         send(fd_memoria, &PC, sizeof(int32_t), 0);
-        recv(fd_memoria, &buffer_instruccion, sizeof(buffer_instruccion), MSG_WAITALL);
+        recv(fd_memoria, &buffer_instruccion, sizeof(buffer_instruccion), MSG_WAITALL); //TODO Desarrollar esto del lado de memoria
         
         // DECODE (posible funcion)
         ciclo_decode_y_execute(buffer_instruccion); // Se interpreta la instruccion (que operacion hacer y que operandos usar).

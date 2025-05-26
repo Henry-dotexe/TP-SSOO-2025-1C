@@ -34,24 +34,26 @@ typedef struct t_PCB{
     int pid; //Process ID
     int program_counter;
     t_estado_proceso estado; //Estado del proceso
-    int metricas_estado[7];
+    int metricas_estado[7]; //TODO asignar posicion a cada estado
     float metricas_tiempo_por_estado[7];
     //Revisar si seran necesarios los siguientes:
     //t_list *lista_mutex;
-    //char* nombre_archivo;
-    //int tamanio_archivo;
+    char* nombre_archivo;
+    int tamanio_archivo;
 }t_PCB;
 
 //Estructuras para administracion de CPUs
 typedef enum {
     CPU_LIBRE,
-    CPU_OCUPADA
-} estado_cpu_t;
+    CPU_OCUPADA,
+    IO_LIBRE,
+    IO_OCUPADA
+} t_estado_dispositivo;
 typedef struct {
     int id_cpu;
     int socket_dispatch;
     int socket_interrupt;
-    estado_cpu_t estado; //Estado de la CPU
+    t_estado_dispositivo estado; //Estado de la CPU
     bool registrada; //Indica si la CPU ya se registro correctamente en el kernel
     pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia CPU (Dispatch)
 } cpu_conexion_t;
@@ -60,6 +62,7 @@ typedef struct {
 typedef struct {
     char* nombre; // Ej: "DISCO"
     int socket;
+    t_estado_dispositivo estado;
     int pid_ejecutando; //PID del proceso que esta usando el IO. Si es 0 es porque no hay ningun proceso usando el IO
     t_queue* cola_io; //Cola de peticiones de IO. Contiene los procesos que estan esperando por el IO junto al tiempo solicitado
     pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia IO
@@ -90,10 +93,7 @@ void* aceptar_interrupt(void* _); //Funcion para hilo que escucha el socket de i
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de CPU activas. Si no existe, la crea. Retorna la CPU encontrada o creada.
 void registrar_cpu(cpu_conexion_t* cpu); //Marca la CPU como registrada si tiene los dos sockets y la agrega a la lista de CPU activas
 void crear_hilo_atencion_cpu(cpu_conexion_t* cpu); //Recibe CPU creada y crea hilo para atenderla
-
-//Recepcion de CPU
 static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
-void escuchar_peticiones_de_CPU(); //En proceso //Crea un hilo de atender_CPU
 
 
 //------------------------ VARIABLES GLOBALES ------------------------//
@@ -107,11 +107,13 @@ extern t_config_kernel valores_kernel;
 extern t_list* lista_cpu_activas; //Lista de instancias de CPU activas
 extern t_list* lista_io_activas; //Lista de instancias de IO activas
 extern t_list* lista_PCB; //Lista de procesos activos. Aqui van todos los procesos cuando se inicializan y sirve como registro global de procesos.
-extern t_queue* cola_NEW; //Cola de NEW para PCBs
-extern t_list* cola_READY; //Cola de READY para PCBs
-extern t_list* lista_BLOCKED; //Lista de procesos bloqueados. Sin orden especifico. Se maneja con bloquear_hilo() y desbloquear_hilo().
-//extern t_list* cola_SUSPENDED_BLOCKED;
-//extern t_list* cola_SUSPENDED_READY;
+extern t_list* cola_NEW; //Cola de NEW para PCBs
+extern t_list* cola_READY; //Cola de READY para PCBs. Implementado como lista para poder manipular procesos de la cola usando funciones de listas.  
+extern t_list* cola_BLOCKED; //Cola de procesos bloqueados. Sin orden especifico. Se maneja con bloquear_hilo() y desbloquear_hilo().
+extern t_list* cola_SUSPENDED_BLOCKED;
+extern t_list* cola_SUSPENDED_READY;
+extern int nro_procesos; //Contador de procesos creados. Se incrementa al crear un nuevo PCB y nunca decrementa para evitar ids repetidos.
+extern bool respuesta_memoria_disponible; //Variable que indica si la respuesta de memoria fue positiva o negativa al solicitar creacion de un proceso. Se usa para saber si se puede inicializar el proceso en READY o no.
 
 //Sockets
 extern int fd_client_cpu_dispatch;

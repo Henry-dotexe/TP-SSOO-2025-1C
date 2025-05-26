@@ -6,37 +6,44 @@
 /*Funciones principales para operar los planificadores y usar el resto de funciones*/
 
 void planificador_corto_plazo(); 
-void planificador_largo_plazo();
-//void crear_hilo_planificador_largo_plazo();
-//void crear_hilo_planificador_corto_plazo();
+void iniciar_procesos(); //Crea los procesos en NEW y los inicializa a READY
+void terminar_procesos(); //Finaliza los procesos segun lo solicitado por CPU
+void crear_hilos_planificador_largo_plazo();
+void crear_hilo_planificador_corto_plazo();
 
 //------------------------ PLANIFICADOR LARGO PLAZO ------------------------//
 
 /*Creacion y finalizacion de procesos*/
 t_PCB* crear_pcb(char* path, int size_proceso);
 void crear_proceso_en_NEW(char* path, int size_proceso);
-void finalizar_proceso(t_PCB* pcb);
-void liberar_tpb(t_PCB *pcb);
+void solicitar_creacion_proceso_a_memoria(int pid, int size_proceso); 
 
 /*Funciones para obtener elementos de listas/colas*/
 t_PCB* buscar_PCB(int pid);
 //t_mutex* buscar_mutex(t_PCB* pcb, char* recurso);
 
 /*Inicializar procesos (NEW->READY mediante comunicacion con memoria) */
-void inicializar_proceso();
+void inicializar_proceso(t_PCB* pcb); 
 
 /*Bloqueo de hilos - Manejo cola Blocked u otras colas de bloqueado*/
-void bloquear_proceso(t_PCB* pcb); //Pendiente desarrollar
-void desbloquear_proceso(int pid); //Pendiente desarrollar
+void bloquear_proceso(t_PCB* pcb); 
+void desbloquear_proceso(int pid); 
+
+/* Finalizacion de procesos */
+void avisar_finalizacion_proceso(int pid);
+
+/*Algoritmos planificadores*/
+t_PCB* planificar_fifo_largo();
+void planificar_pmcp_largo(); //Pendiente desarrollar
 
 //------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
 
-void planificar_fifo(); //Pendiente desarrollar
+void planificar_fifo_corto(); 
 void planificar_sjf(); //Pendiente desarrollar
 void planificar_sjf_con_desalojo(); //Pendiente desarrollar
-void dispatch_proceso();
+void dispatch_proceso(); //Pendiente
 void dispatch(); //Dispatch sin semaforo para proceso que vuelven al cpu instantaneamente
-void desalojar_proceso_en_ejecucion();
+void desalojar_proceso_en_ejecucion(); //En proceso
 
 //Manejo de CPU
 
