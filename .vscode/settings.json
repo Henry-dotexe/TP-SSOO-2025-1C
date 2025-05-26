@@ -1,6 +1,7 @@
 {
     "files.associations": {
         "cpu.h": "c",
-        "cliente.h": "c"
+        "cliente.h": "c",
+        "kernel.h": "c"
     }
 }

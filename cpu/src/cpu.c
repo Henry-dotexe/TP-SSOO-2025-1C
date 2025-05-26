@@ -1,6 +1,8 @@
 #include "../include/cpu.h"
 #include "../include/mmu.h"
+#include "../include/declaraciones.h"
 #include "../include/execute_instructions.h"
+
 
 int main(int argc, char* argv[]) {
     
@@ -160,3 +162,31 @@ void ciclo_decode_y_execute(char *buffer_instruccion) {
             break;    
     }
 }
+
+/*
+Parametros por funcion
+NOOP: ninguno
+
+WRITE:
+    - int direccion_fisica
+    - char* datos
+
+READ:
+    - int direccion_fisica
+    - int tamanio
+
+GOTO:
+    - int valor
+
+IO:
+    - char* dispositivo
+    - int   tiempo
+
+INIT_PROC:
+    - char* archivo_instrucciones
+    - int tamanio
+
+DUMP_MEMORY: ninguno
+
+EXIT: ninguno
+*/

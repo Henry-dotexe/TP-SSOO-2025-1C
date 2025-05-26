@@ -25,18 +25,6 @@ typedef struct  // archivo de configuracion del cpu
 
 } t_config_cpu;
 
-typedef enum {
-    NOOP,
-    WRITE,
-    READ,
-    GOTO,
-    IO,
-    INIT_PROC,
-    DUMP_MEMORY,
-    EXIT,
-    DESCONOCIDA
-} instruccion_t;
-
 t_log* logger;
 t_config* config;
 t_config_cpu valores_cpu;
