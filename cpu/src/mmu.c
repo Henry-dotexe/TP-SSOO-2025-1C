@@ -3,6 +3,24 @@
 #include <math.h>
 #include <stdlib.h>
 
+/* TODO: reconstruir la MMU desde cero. No vamos a usar malloc y armar la mmu acá, eso está en memoria.
+la MMU va armarse como un array de tamaño CANTIDAD_DE_NIVELES + 1 de la forma
+    
+    [entrada_nivel_1 | entrada_nivel_2 | … | entrada_nivel_X | desplazamiento]
+
+en donde (con una función) vamos a señalizar los valores de entrada de cada nivel y el offset con las funciones
+
+    nro_página = floor(dirección_lógica / tamaño_página)
+    entrada_nivel_X = floor(nro_página  / cant_entradas_tabla ^ (N - X)) % cant_entradas_tabla
+    desplazamiento = dirección_lógica % tamaño_página
+
+esto es con lo que traducimos a direción física y le preguntamos a memoria lo que necesitamos (creo).
+
+también vamos a inicializar la TLB como un array de 2 casillas [pagina | marco] y la cantidad de posiciones
+indicadas por config. Esto incluye luego agregar busquedas, tlbhit, tlbmiss, ir agregando valores de la mmu a la tlb 
+y vaciar el array con cada cambio de proceso.
+*/
+
 static t_mmu* mmu_inicial = NULL;
 
 void inicializar_mmu(void) {

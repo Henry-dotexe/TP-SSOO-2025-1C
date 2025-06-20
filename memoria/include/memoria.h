@@ -29,6 +29,22 @@ typedef struct
 
 } t_config_memoria;
 
+typedef struct
+{
+    void **entradas;
+    int cantidad_entradas;
+    int nivel;
+} tabla_paginas; // hay que incorporar un bit de uso y/o modificado a cada pagina?
+
+typedef struct
+{
+    int accesos_a_tabla;
+    int instrucciones_solicitadas;
+    int bajadas_a_swap;
+    int subidas_a_memoria;
+    int lecturas_de_memoria;
+    int escrituras_de_memoria;
+} metricas;
 //Estructuras para administracion de CPUs
 /*
 typedef enum {

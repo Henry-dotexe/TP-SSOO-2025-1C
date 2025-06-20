@@ -5,6 +5,18 @@
 
 
 int main(int argc, char* argv[]) {
+
+    /*
+    TODO: 
+    -   rehacer mmu y tlb.
+    -   terminar de configurar recepción de instrucciones de parte de memoria.
+    -   hacer que la lectura de instrucciones sea más agnóstica del contenido:
+            (no esperar que reciba un int y un char después de cierta instrucción, sino esperar que reciba x cantidad
+            de argumentos tras una instrucción, y confiar que van a estar bien tipados. esto nos va a dejar separar
+            Decode y Execute correctamente en 2 funciones distintas.)
+    -   armar el cache de páginas.
+    -   terminar los logs.
+    */
     
     //----------------------------------- INICIO ----------------------------------------//
     int identificador = atoi(argv[1]);

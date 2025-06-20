@@ -2,10 +2,20 @@
 #include "../include/declaraciones.h"
 
 int main(int argc, char* argv[]) {
-    
+    /*TODO: IMPORTANTES: 
+        -ordenar este código. 
+        -descifrar cómo se obtiene el tamaño de un proceso (lo envía kernel o se calcula del txt?)
+        -implementar acceso al swapfile.bin
+        -implementar servidor multihilo para cpu (y para kernel?)
+        -armar las interacciones con memoria (usar bitarray.h, process.h y memory.h)
+        -introducir los logs necesarios
+    */
     //------------------------------ INICIO ----------------------------//
     cargar_configuracion("../memoria.config");
     logger = iniciar_logger("../log_memoria.log", "Modulo MEMORIA", valores_memoria.log_level);
+
+    void*           memoria_usuario = malloc(valores_memoria.tam_memoria);
+    tabla_paginas   *tabla          = crear_tabla_paginacion(0);
 
     lista_cpu_activas = list_create();
 
@@ -30,7 +40,7 @@ int main(int argc, char* argv[]) {
     //TODO: plantear como memoria identifica el fin de una operacion y reconoce cada argumento.
     
     //---------------LECTURA DE INSTRUCCIONES A CPU----------------------//
-    FILE* archivo = abrir_archivo("../include/pseudocodigo.txt");
+    /*FILE* archivo = abrir_archivo("../include/pseudocodigo.txt");
     char linea[256]; // buffer para cada línea
 
     while(fgets(linea, sizeof(linea), archivo) != NULL) {
@@ -43,7 +53,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    fclose(archivo);
+    fclose(archivo);*/
 
     /* Fin de programa */
     destruir_listas();
@@ -222,7 +232,23 @@ void procesar_archivo(const char* nombre_archivo) {
     fclose(archivo);
 }
 
+tabla_paginas* crear_tabla_paginacion(int nivel_actual){
+    int cantidad_entradas   = valores_memoria.entradas_por_tabla;
+    int cantidad_niveles    = valores_memoria.cantidad_niveles;
+    
+    tabla_paginas *tabla        = malloc(sizeof(tabla_paginas));
+    tabla->nivel                = nivel_actual;
+    tabla->cantidad_entradas    = cantidad_entradas;
+    tabla->entradas             = calloc(cantidad_entradas, sizeof(void*));
 
+    if(nivel_actual < cantidad_niveles -1) {
+        for (int i = 0; i < cantidad_entradas; i++){
+            tabla->entradas[i] = crear_tabla_paginacion(nivel_actual + 1)
+        }
+    }
+
+    return tabla;
+}
 /*
 __Parametros por funcion__
 NOOP: ninguno
