@@ -15,9 +15,9 @@ cpu_conexion_t* buscar_cpu_libre() {
 
 //Dispatch/Desalojo
 
-void desalojar_proceso_en_ejecucion(){
+void desalojar_proceso_en_ejecucion(){ //TODO Desarrollar funcion
 
-} //TODO Desarrollar funcion
+} 
 
 void dispatch_proceso(){
     //Esto es un wrapper de la funcion dispatch. Se usa para procesos que se mandan a ejecutar por planificacion ya que contiene los semaforos del planificador.
@@ -25,13 +25,14 @@ void dispatch_proceso(){
 } //TODO 3er checkpoint: Desarrollar funcion
 
 void dispatch(){
-    //Esta funcion se encarga de hacer el dispatch a la CPU. Se puede usar directamente para procesos que vuelven a la CPU instantaneamente sin pasar por planificador
+    //Esta funcion se encarga de hacer el dispatch a la CPU. Se puede usar directamente para procesos que vuelven a la CPU instantaneamente sin pasar por planificador, o mediando la funcion dispatch_proceso para procesos que se mandan a ejecutar por planificacion.
     cpu_conexion_t* cpu = buscar_cpu_libre(); //Busca una CPU libre para hacer el dispatch
     
-    //mutex
+    //mutex proceso_ejecutando 
+    pthread_mutex_lock(&mutex_proceso_ejecutando); //Bloqueo el mutex para evitar que se modifique el proceso_ejecutando mientras se hace el dispatch
     proceso_ejecutando = proceso_a_ejecutar;
     proceso_ejecutando->status = "EXEC";
-    //mutex
+    pthread_mutex_unlock(&mutex_proceso_ejecutando);
 
     //Envio a CPU
     send(cpu->socket_dispatch, proceso_ejecutando->pid, sizeof(int), 0); //Envia el PCB al socket de dispatch de la CPU

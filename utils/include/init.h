@@ -9,6 +9,7 @@
 #include<commons/config.h>
 #include<readline/readline.h>
 #include<unistd.h>
+#include <semaphore.h>
 
 typedef enum {
 

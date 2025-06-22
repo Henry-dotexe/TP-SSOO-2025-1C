@@ -21,12 +21,12 @@ static void atender_CPU(void* arg){
         
         switch (cod_op) { 
 
-            case INIT_PROC: //TODO Desarrollar syscall
+            case INIT_PROC: //TODO 3er Checkpoint: Desarrollar syscall
                 //Logica creacion de proceso (Cola NEW)
 
                 break;
 
-            case EXIT: //TODO Desarrollar syscall
+            case EXIT: //TODO 3er Checkpoint: Desarrollar syscall
                 //...
                 avisar_finalizacion_proceso(proceso_recibido->pid); //Aviso a memoria que el proceso finalizo
                 log_debug(logger, "Se finaliza el proceso con PID %d", proceso_recibido->pid);

@@ -78,7 +78,7 @@ void cargar_configuracion(char* path);
 void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
 void crear_hilos_escucha_cpu(); //Crea los hilos de escucha de CPU por dispatch e interrupt
 void crear_hilo_escucha_io(); //Crea el hilo de escucha para dispositivos IO
-//void inicializar_semaforos(); //Para cuando se incluyan semaforos
+void inicializar_semaforos(); //Para cuando se incluyan semaforos
 
 //Conexion con IO
 void* aceptar_io(void* _); //Funcion para hilo que escucha el socket de IO
@@ -123,5 +123,16 @@ extern int fd_server_cpu_interrupt;
 extern int fd_memoria;
 extern int fd_client_io;
 extern int fd_server_io;
+
+//Semaforos binarios y mutex
+extern sem_t sem_proceso_en_NEW; 
+extern sem_t sem_proceso_terminado; //Semaforo para indicar terminacion de proceso
+extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria
+
+extern pthread_mutex_t mutex_proceso_ejecutando;
+extern pthread_mutex_t mutex_proceso_a_ejecutar;
+extern pthread_mutex_t mutex_cola_NEW;
+extern pthread_mutex_t mutex_cola_READY;
+extern pthread_mutex_t mutex_lista_PCB;
 
 #endif /* KERNEL_H_ */

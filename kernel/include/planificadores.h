@@ -16,7 +16,7 @@ void crear_hilo_planificador_corto_plazo();
 /*Creacion y finalizacion de procesos*/
 t_PCB* crear_pcb(char* path, int size_proceso);
 void crear_proceso_en_NEW(char* path, int size_proceso);
-void solicitar_creacion_proceso_a_memoria(int pid, int size_proceso); 
+int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso); 
 
 /*Funciones para obtener elementos de listas/colas*/
 t_PCB* buscar_PCB(int pid);

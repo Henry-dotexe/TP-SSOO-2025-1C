@@ -24,26 +24,32 @@ void crear_proceso_en_NEW(char* path, int size_proceso){
 
     t_PCB* pcb = crear_pcb(path, size_proceso); //Creo el PCB
 
-    //mutex
+    pthread_mutex_lock(&mutex_cola_NEW); //Mutex para evitar condiciones de carrera al agregar el PCB a la cola NEW
     list_add(cola_NEW, pcb); //Agrego el PCB a la cola NEW
-    //mutex
+    pthread_mutex_unlock(&mutex_cola_NEW); //Desbloqueo el mutex
+    
+    sem_post(&sem_proceso_en_NEW); //Señal para indicar que hay un proceso en NEW
 
     log_debug(logger, "Se agrega el PID %d a la cola NEW", pcb->pid);
-    //TODO Semaforo para proceso en NEW
+    
 }
 
-void inicializar_proceso(t_PCB* pcb){ //TODO Desarrollar funcion
+void inicializar_proceso(t_PCB* pcb){
+    //Inicializa el proceso pasando de NEW a READY
     pcb->estado = READY; //Seteo el estado del proceso a READY
-    //mutex
+   
+    pthread_mutex_lock(&mutex_cola_READY); 
     list_add(cola_READY, pcb); //Agrego el PCB a la cola READY
-    //mutex
+    pthread_mutex_unlock(&mutex_cola_READY); //Desbloqueo el mutex
+    
     log_debug(logger, "Se agrega el PID %d a la cola READY", pcb->pid);
 }
 
 t_PCB* planificar_fifo_largo(){
-    //mutex
+    sem_wait(&sem_proceso_en_NEW); //Espera a que haya al menos un proceso en NEW
+    pthread_mutex_lock(&mutex_cola_NEW);
     t_PCB* pcb = list_remove(cola_NEW, 0); //Saco el primer PCB de la cola NEW para inicializarlo
-    //mutex
+    pthread_mutex_unlock(&mutex_cola_NEW);
     return pcb;
 }
 
@@ -65,10 +71,19 @@ t_PCB* buscar_PCB(int pid){
     return pcb;
 }
 
-void solicitar_creacion_proceso_a_memoria(int pid, int size_proceso){ //TODO 3er Checkpoint: Completar
+int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso){ //TODO 3er Checkpoint: Completar
+    //Retorna true si la memoria tiene espacio para el proceso, false si no hay espacio
+    //TODO Iniciar conexion
+    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
+    agregar_a_paquete(paquete, &pid, sizeof(int)); //Agrego el PID del proceso al paquete
+    agregar_a_paquete(paquete, &size_proceso, sizeof(int)); //Agrego el tamanio del proceso al paquete
+    enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
+    eliminar_paquete(paquete); //Libero el paquete
 
-    respuesta_memoria = true;
 
+    int respuesta;
+    recv(fd_memoria, &respuesta, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria
+    return respuesta; 
 }
 
 //Funciones principales del planificador
@@ -76,25 +91,26 @@ void iniciar_procesos(){
     //Funcion para hilo de planificador largo plazo que crea los procesos (PCB) en NEW y los pasa a READY
     //Los procesos nuevos solicitados por CPU se crean en la funcion de atender_CPU
     while(1){
-        //TODO wait proceso en cola NEW
-        t_PCB* pcb = planificar_fifo_largo(); //Obtengo siguiente proceso a ejecutar
         
-        solicitar_creacion_proceso_a_memoria(pcb->pid, pcb->tamanio_archivo); //Consulta a memoria por espacio para el archivo
+        t_PCB* pcb = planificar_fifo_largo(); //Obtengo siguiente proceso a ejecutar de la cola NEW
+        
+        bool respuesta = solicitar_creacion_proceso_a_memoria(pcb->pid, pcb->tamanio_archivo); //Consulta a memoria por espacio para el archivo
     
-        if(!respuesta_memoria_disponible) { 
+        if(!respuesta) { 
             log_debug(logger, "Inicializacion de procesos detenida por memoria insuficiente");
-            //TODO wait de memoria liberada para inicializar proceso
+            sem_wait(&sem_memoria_liberada); //Espera a que termine un proceso y se libere memoria
             log_debug(logger, "Reanudando inicializacion de procesos");
         }
         
         inicializar_proceso(pcb); //Paso a ready el proceso cuando hay espacio en memoria
         
         if(!list_is_empty(cola_NEW)){ //desbloqueo el semaforo para que planifique el siguiente proceso, si lo hay
-            //TODO signal proceso en cola NEW
+            sem_post(&sem_proceso_en_NEW); //Señal para indicar que hay un proceso en NEW
         }
     }
     
 }
+
 void terminar_procesos(){ 
     
     bool _buscar_pcb(void* ptr){
@@ -104,8 +120,11 @@ void terminar_procesos(){
 
     while(1){
         //TODO wait confirmacion de memoria sobre fin de proceso
-        
+        sem_wait(&sem_proceso_terminado); //Espera a que haya un proceso terminado para eliminarlo
+        //mutex
+        pthread_mutex_lock(&mutex_lista_PCB); 
         t_PCB* pcb = list_remove_by_condition(lista_PCB,_buscar_pcb); //elimino el PCB de la lista de procesos
+        pthread_mutex_unlock(&mutex_lista_PCB);
         //TODO Guardar la lista de metricas del pcb
         //free(pcb->lista_mutex);
         free(pcb);
@@ -133,8 +152,20 @@ void crear_hilos_planificador_largo_plazo(){
     log_debug(logger, "Hilos de planificacion largo plazo creado");
 }
 
-//void inicializar_semaforos(){}
-void avisar_finalizacion_proceso(int pid){ //TODO Desarrollar
+void inicializar_semaforos(){
 
+    sem_init(&sem_proceso_en_NEW, 0, 0); //Semaforo para cuando haya al menos un proceso en new
+    sem_init(&sem_memoria_liberada, 0, 0); //Semaforo para cuando haya memoria liberada para iniciar procesos nuevos
+}
+
+
+void avisar_finalizacion_proceso(int pid){ //TODO Desarrollar
+    //Envio a memoria que el proceso con PID pid ha finalizado y se libera la memoria
+    t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO);
+    agregar_a_paquete(paquete, &pid, sizeof(int)); //Agrego el PID del proceso al paquete
+    enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
+    eliminar_paquete(paquete); //Libero el paquete
+
+    sem_post(&sem_proceso_terminado); //Señal para indicar que hay un proceso terminado
 }
 //void levantar_conexion_memoria(){}
