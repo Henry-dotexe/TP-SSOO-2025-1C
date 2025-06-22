@@ -31,6 +31,7 @@ int main(int argc, char* argv[]) {
     */
     fd_server_cpu = iniciar_servidor(valores_memoria.puerto_escucha_cpu, logger, "MEMORIA - CPU");
     crear_hilo_escucha_cpu();
+
     // Atender a CPU y Kernel
     //while(server_escuchar("MEMORIA")); //Funcion que estara en recepcion
 
@@ -38,6 +39,9 @@ int main(int argc, char* argv[]) {
     //TODO: inicializar stream del pseudocodigo a memoria.c y enganchar el ifstream a la seria_
     //TODO: lizacion del paquete.
     //TODO: plantear como memoria identifica el fin de una operacion y reconoce cada argumento.
+
+    // Envio config de mmu
+    enviar_configuracion_mmu(fd_cpu);
     
     //---------------LECTURA DE INSTRUCCIONES A CPU----------------------//
     /*FILE* archivo = abrir_archivo("../include/pseudocodigo.txt");
@@ -243,11 +247,19 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
 
     if(nivel_actual < cantidad_niveles -1) {
         for (int i = 0; i < cantidad_entradas; i++){
-            tabla->entradas[i] = crear_tabla_paginacion(nivel_actual + 1)
+            tabla->entradas[i] = crear_tabla_paginacion(nivel_actual + 1);
         }
     }
 
     return tabla;
+}
+
+void enviar_configuracion_mmu(int fd_cpu) {
+    int tam_pagina = valores_memoria.tam_pagina;
+    int cant_niveles = valores_memoria.cantidad_niveles;
+
+    send(fd_cpu, &tam_pagina, sizeof(int), 0);
+    send(fd_cpu, &cant_niveles, sizeof(int), 0);
 }
 /*
 __Parametros por funcion__

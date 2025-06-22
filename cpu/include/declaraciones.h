@@ -1,4 +1,4 @@
-typedef enum {
+typedef enum { // Tipos de instrucciones
     NOOP,
     WRITE,
     READ,
@@ -7,5 +7,5 @@ typedef enum {
     INIT_PROC,
     DUMP_MEMORY,
     EXIT,
-    DESCONOCIDA
-} instruccion_t;
+    INSTRUCCION_INVALIDA
+} tipo_instruccion;

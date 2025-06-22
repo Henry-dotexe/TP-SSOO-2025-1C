@@ -50,7 +50,7 @@ void terminar_mmu(void) { // Funcion inicial
     }
 }
 
-int mmu(char* tok_direccion_logica) {
+int traducir_mmu(char* tok_direccion_logica) {
     int direccion_logica = atoi(tok_direccion_logica);
 
     // Calcular numero de pagina
