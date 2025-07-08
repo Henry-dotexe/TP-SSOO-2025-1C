@@ -32,6 +32,7 @@ int main(int argc, char* argv[]) {
     logger = iniciar_logger(path_log, descripcion_log, valores_cpu.log_level);
 
     t_tlb tlb[valores_cpu.entradas_tlb];
+    t_entrada_cache tabla_cache[valores_cpu.entradas_cache];
 
     //----------------------------------- CONEXIONES -----------------------------------//
     // CPU como cliente
@@ -48,13 +49,15 @@ int main(int argc, char* argv[]) {
     
     // PID Y PC ESTAN DEFINIDAS GLOBALMENTE
 
-    int cantidad_niveles = 2; //placeholder
-    int tamanio_paginas = 1024; //placeholder
+    int cantidad_niveles; //placeholder
+    int tamanio_paginas; //placeholder
+    recv(fd_memoria, &tamanio_paginas, sizeof(int), MSG_WAITALL);
+    recv(fd_memoria, &cantidad_niveles, sizeof(int), MSG_WAITALL);
+
     int mmu[cantidad_niveles + 1];
 
     // CICLO DE INSTRUCCION - INICIO
     while(1) {
-
         // CHECK INTERRUPT - INICIO
         if (check_interrupt()) {
             log_info(logger, "## Llega interrupción al puerto Interrupt");
@@ -68,29 +71,29 @@ int main(int argc, char* argv[]) {
 
         // FETCH - INICIO 
         log_info(logger, "## PID: %d - FETCH - PC: %d", PID, PC);
-        t_paquete* paquete = fetch(PC);
+        t_list* lista_instruccion = fetch();
         // FETCH - FIN 
         
 
         // DECODE - INICIO 
-        t_instruccion* instruccion = decode(paquete);
+        t_instruccion* instruccion = decode(lista_instruccion);
         // DECODE - FIN 
 
         // EXECUTE - INICIO 
         if (instruccion->requiere_traduccion) {
             log_debug(logger, "[EXECUTE] Requiere traducción de dirección lógica a física");
             
-            //--- MMU ---//
-            int direccion_fisica = traducir_mmu(instruccion->arg1);
-
-            execute_WriteOrRead(instruccion, &PC, direccion_fisica);
-        } else {
-            execute(instruccion, &PC);
+            if (instruccion->tipo == WRITE) {
+                log_info(logger, "## PID: %d - Ejecutando: WRITE - %d, %s", PID, instruccion->arg1, instruccion->arg2);
+            } else {
+                log_info(logger, "## PID: %d - Ejecutando: READ - %d, %d", PID, instruccion->arg1, instruccion->arg2);
+            }
+            execute_ReadOrWrite(instruccion, tamanio_paginas, cantidad_niveles, tabla_cache);
         }
+        execute(instruccion);
         // EXECUTE - FIN
 
-        eliminar_paquete(paquete);
-        destruir_instruccion(instruccion); 
+        list_destroy_and_destroy_elements(lista_instruccion, free);
     }
     // CICLO DE INSTRUCCION - FIN
 
@@ -123,82 +126,84 @@ void cargar_configuracion(char* path) {
     valores_cpu.log_level               = config_get_string_value(config,"LOG_LEVEL");
 }
 
-// Funciones para CICLO DE INSTRUCCION:
-    // Función auxiliar: deserializa buffer a string
-char* deserializar_a_string(t_buffer* buffer) {
-    char* str = malloc(buffer->size + 1);
-    memcpy(str, buffer->stream, buffer->size);
-    str[buffer->size] = '\0';
-    return str;
-}
-    // Destruir instruccion
-void destruir_instruccion(t_instruccion* i) {
-    if (!i) return;
-    free(i->arg1);
-    free(i->arg2);
-    free(i);
-}
-
 // CICLO DE INSTRUCCION - INICIO
 
 // FETCH: pide la instrucción a MEMORIA usando el PC
-t_paquete* fetch(int PC) {
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->buffer = malloc(sizeof(t_buffer));
+t_list* fetch() {
+    op_code cod_op;
 
     send(fd_memoria, &PC, sizeof(int32_t), 0);
 
-    recv(fd_memoria, &(paquete->codigo_operacion), sizeof(uint8_t), MSG_WAITALL); 
-    recv(fd_memoria, &(paquete->buffer->size), sizeof(uint32_t), MSG_WAITALL);
-    paquete->buffer->stream = malloc(paquete->buffer->size);
-    recv(fd_memoria, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (recv(fd_memoria, &cod_op, sizeof(op_code), MSG_WAITALL) != 4) {
+        log_warning(logger, "Memoria no envio una INSTRUCCION", LOG_LEVEL_WARNING);
+        return;
+    }
 
-    return paquete;
+    t_list* lista_instruccion = recibir_paquete(fd_memoria);
+
+    return lista_instruccion;
 }
 
 // DECODE: interpreta el contenido del paquete como una instrucción
-t_instruccion* decode(t_paquete* paquete) {
-    if (paquete->codigo_operacion != 1) return NULL; // Suponiendo 1 = INSTRUCCION
-
-    char* linea = deserializar_a_string(paquete->buffer); // 
-
+t_instruccion* decode(t_list* lista_instruccion) {
+    char* comando = (char*) list_get(lista_instruccion, 0);
     t_instruccion* instruccion = malloc(sizeof(t_instruccion));
-    instruccion->arg1 = calloc(50, 1); // TODO: chequear si este tamaño almacenado es correcto
-    instruccion->arg2 = calloc(100, 1); // TODO: chequear si este tamaño almacenado es correcto
+
+    instruccion->arg1 = list_get(lista_instruccion, 1);
+    instruccion->arg2 = ist_get(lista_instruccion, 2);
     instruccion->requiere_traduccion = false;
 
-    char comando[15];
-    sscanf(linea, "%s %s %s", comando, instruccion->arg1, instruccion->arg2);
-
-    // en caso de utilizar el cant chequear que en cada if sea correcto el numero al que se iguala cant
     if (strcmp(comando, "NOOP") == 0) {
         instruccion->tipo = NOOP;
+        //arg1 -> NULL
+        //arg2 -> NULL
+
     } else if (strcmp(comando, "WRITE") == 0) {
         instruccion->tipo = WRITE;
+        //arg1 -> direccion_logica
+        //arg2 -> datos
         instruccion->requiere_traduccion = true;
+
     } else if (strcmp(comando, "READ") == 0) {
         instruccion->tipo = READ;
+        //arg1 -> direccion_logica
+        //arg2 -> tamanio
         instruccion->requiere_traduccion = true;
+
     } else if (strcmp(comando, "GOTO") == 0) {
         instruccion->tipo = GOTO;
-        instruccion->requiere_traduccion = true;
+        //arg1 -> valor
+        //arg2 -> NULL
+
     } else if (strcmp(comando, "IO") == 0) {
         instruccion->tipo = IO;
+        //arg1 -> dispositivo
+        //arg2 -> tiempo
+
     } else if (strcmp(comando, "INIT_PROC") == 0) {
         instruccion->tipo = INIT_PROC;
+        //arg1 -> archivo_instrucciones
+        //arg2 -> tamanio
+
     } else if (strcmp(comando, "DUMP_MEMORY") == 0) {
         instruccion->tipo = DUMP_MEMORY;
+        //arg1 -> NULL
+        //arg2 -> NULL
+
     } else if (strcmp(comando, "EXIT") == 0) {
         instruccion->tipo = EXIT;
+        //arg1 -> NULL
+        //arg2 -> NULL
+
     } else {
         instruccion->tipo = INSTRUCCION_INVALIDA;
     }
 
-    free(linea);
     return instruccion;
 }
 
 // EXECUTE: realiza la acción correspondiente a la instrucción
+/*
 void execute_WriteOrRead(t_instruccion* instruccion, int* PC, int direccion_fisica) {
     switch (instruccion->tipo) {
         // TODO: REALIZAR INSTRUCCION
@@ -217,54 +222,54 @@ void execute_WriteOrRead(t_instruccion* instruccion, int* PC, int direccion_fisi
             break;
     }
 }
+*/
 
-void execute(t_instruccion* instruccion, int* PC) {
+void execute(t_instruccion* instruccion) {
     switch (instruccion->tipo) {
-        // INSTRUCCION REALIZADA
-        case NOOP: // ningun argumento
+        case NOOP:
             log_info(logger,  "## PID: %d - Ejecutando: NOOP", PID);
             // sleep(1);
-            (*PC)++;
+            PC++;
             break;
-        // INSTRUCCION REALIZADA
-        case GOTO: // int valor
+
+        case GOTO:
             log_info(logger, "## PID: %d - Ejecutando: GOTO - %d", PID, instruccion->arg1);
-            *PC = atoi(instruccion->arg1);
+            PC = *(int32_t*) instruccion->arg1;
             break;
-        // TODO: REALIZAR INSTRUCCION
-        case IO: // char* dispositivo // int tiempo
+
+        case IO: 
             log_info(logger, "## PID: %d - Ejecutando: IO - %s, %d", PID, instruccion->arg1, instruccion->arg2);
             syscall(instruccion);
-            (*PC)++;
+            PC++;
             break;
-        // TODO: REALIZAR INSTRUCCION
-        case INIT_PROC: // char* archivo_instrucciones // int tamanio
+
+        case INIT_PROC: 
             log_info(logger, "## PID: %d - Ejecutando: INIT_PROC - %s, %d", PID, instruccion->arg1, instruccion->arg2);
             syscall(instruccion);
-            (*PC)++;
+            PC++;
             break;
-        // TODO: REALIZAR INSTRUCCION
-        case DUMP_MEMORY: // ningun argumento
+
+        case DUMP_MEMORY:
             log_info(logger, "## PID: %d - Ejecutando: DUMP_MEMORY", PID);
             syscall(instruccion);
-            (*PC)++;
+            PC++;
             break;
-        // TODO: REALIZAR INSTRUCCION
-        case EXIT: // ningun argumento
+
+        case EXIT: 
             log_info(logger, "## PID: %d - Ejecutando: EXIT", PID);
             syscall(instruccion);
-            (*PC)++;
+            PC++;
             break;
+
         default:
             log_warning(logger, "[EXECUTE] Instrucción inválida");
-            (*PC)++;
+            PC++;
             break;
     }
 }
 
-syscall(t_instruccion* instruccion){
+syscall(t_instruccion* instruccion) {
     t_paquete* p_syscall = crear_paquete(instruccion->tipo);
-    crear_buffer(p_syscall);
     
     agregar_a_paquete(p_syscall, PID, sizeof(int32_t));
     agregar_a_paquete(p_syscall, instruccion->arg1, sizeof(instruccion->arg1));
@@ -347,6 +352,7 @@ int traducir_direccion_logica(int direccion_logica, int tamanio_pagina ,int fd_m
 BORAR HASTA ACA
 */
 
+/*
 int recorrer_mmu(int direccion_logica) {
     int numero_pagina   = floor(direccion_logica / tamanio_paginas);
     int desplazamiento  = direccion_logica % tamanio_paginas;
@@ -357,13 +363,75 @@ int recorrer_mmu(int direccion_logica) {
         mmu[x]= entrada_nivel_X;
         desplazamiento = desplazamiento % cantidad entradas;
     }
-    mmu[cantidad_niveles+1] = desplazamiento
+    mmu[cantidad_niveles+1] = desplazamiento;
     for (int i = 0) {
         direccion_fisica = direccion_fisica + mmu[i];
     }
 
     return direccion_fisica;
 }
+*/
+
+bool cache_habilitada() {
+    return valores_cpu.entradas_cache > 0;
+}
+
+int find_entrada(int numero_pagina, t_entrada_cache* tabla_cache) {
+    int index = -1;
+
+    for(int i = 0; i < valores_cpu.entradas_cache; i++) {
+        t_entrada_cache entrada_cache = tabla_cache[i];
+        if(entrada_cache.pagina == numero_pagina) {
+            index = i;
+            log_info(logger, "PID: %d - Cache Hit - Pagina: %d", PID, numero_pagina);
+        }
+    }
+    return index;
+}
+
+t_entrada_cache* get_entrada(int numero_pagina, t_entrada_cache* tabla_cache) {
+    int index = find_entrada(numero_pagina, tabla_cache);
+    return &tabla_cache[index];
+}
+
+int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_paginas, int cantidad_niveles, t_entrada_cache* tabla_cache) {
+    int direccion_logica = *(int*) instruccion->arg1;
+    int numero_pagina  = floor(direccion_logica / tamanio_paginas);
+    int desplazamiento = direccion_logica % tamanio_paginas;
+    int direccion_fisica;
+
+    if(cache_habilitada()) {
+        if(find_entrada(numero_pagina, tabla_cache) > 0) {
+            t_entrada_cache* entrada_cache = get_entrada(numero_pagina, tabla_cache);
+            direccion_fisica = entrada_cache->marco * tamanio_paginas + desplazamiento;
+
+            if (instruccion->tipo == WRITE) {
+                //contenido[64]
+                // write("hola")
+                // conenido = "hola" + 60 (datos basura)
+                strncpy(entrada_cache->contenido, instruccion->arg2, sizeof(entrada_cache->contenido));
+                log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %s", PID, direccion_fisica, instruccion->arg2);
+            } else {
+                //contenido[64];
+                //read(4)
+                //contenido -> los primeros 4 = "hola"
+                char* lectura;
+                int i = 0;
+                while(i < instruccion->arg2) {
+                    lectura[i] = entrada_cache->contenido[i];
+                    i++;
+                }
+                lectura[i+1] = '\0';
+
+                log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %s", PID, direccion_fisica, lectura);
+            }
+        } else {
+            // TODO: el resto de Read y Write, funcionamiento de MMU
+        }
+    }
+}
+
+
 
 /*
 Parametros por funcion

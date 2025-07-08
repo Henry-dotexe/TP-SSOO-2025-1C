@@ -15,6 +15,7 @@ typedef struct {
     time_t ultimo_acceso;
 } t_entrada_tlb;
 
+/*
 typedef struct {
     int pagina;
     char* datos;
@@ -22,7 +23,7 @@ typedef struct {
     bool modificado;
     time_t ultimo_acceso;
 } t_entrada_cache;
-
+*/
 // Estructura para la TLB
 typedef struct {
     t_entrada_tlb* entradas;

@@ -4,23 +4,20 @@
 #include "../../utils/include/init.h"
 #include "../../utils/include/cliente.h"
 //#include "recepcion.h"
-//#include "declaraciones.h""
+#include "declaraciones.h"
+
 void cargar_configuracion(char* path);
 
 // CICLO DE INSTRUCCION - INICIO
-t_paquete* fetch(int PC);
-char* deserializar_a_string(t_buffer* buffer);
-
-t_instruccion* decode(t_paquete* paquete);
+t_list* fetch();
+t_instruccion* decode(t_list* paquete_instruccion);
 
 void execute_WriteOrRead(t_instruccion* instruccion, int* PC, int direccion_fisica);
-void execute(t_instruccion* instruccion, int* PC);
+void execute(t_instruccion* instruccion);
 void syscall(t_instruccion* instruccion);
 
 bool check_interrupt();
 void enviar_contexto_a_kernel(int PID, int PC);
-
-void destruir_instruccion(t_instruccion* i);
 // CICLO DE INSTRUCCION - FIN
 
 /* 
@@ -55,29 +52,29 @@ typedef struct { // Archivo de configuracion del cpu
     char* log_level;
 } t_config_cpu;
 
-typedef struct 
-{
+typedef struct {
     int pagina;
     int marco;
 } t_tlb;
 
+typedef struct {
+    int pagina;                    // Número de página lógica
+    char contenido[64];            // TODO: revisar consigna de memoria, si puede o no variar el tamaño de pagina
+    bool modificada;               // Bit de modificado (dirty)
+    bool bit_uso;                  // Para CLOCK/CLOCK-M
+    // bool bit_modificado;        // Para CLOCK-M (puede ser igual a 'modificada')
+    // int pid;                       // (Opcional) Si la caché es global y hay varios procesos
+    bool ocupada;                  // Para saber si la entrada está en uso
+    int marco;                     // para traducir direccion TODO: revisar si es correcto
+} t_entrada_cache;
+
 // CICLO DE INSTRUCCION - INICIO
 typedef struct { // Representación de una instrucción interpretada
     tipo_instruccion tipo;
-    char* arg1;
-    char* arg2;
+    void* arg1;
+    void* arg2;
     bool requiere_traduccion;
 } t_instruccion;
-
-typedef struct { // Representación del buffer de un paquete
-    uint32_t size;
-    void* stream;
-} t_buffer;
-
-typedef struct { // Representación del paquete recibido de MEMORIA
-    uint8_t codigo_operacion;
-    t_buffer* buffer;
-} t_paquete;
 // CICLO DE INSTRUCCION - FIN
 
 t_log* logger;
