@@ -53,19 +53,15 @@ typedef struct { // Archivo de configuracion del cpu
 } t_config_cpu;
 
 typedef struct {
-    int pagina;
-    int marco;
-} t_tlb;
-
-typedef struct {
     int pagina;                    // Número de página lógica
     char contenido[64];            // TODO: revisar consigna de memoria, si puede o no variar el tamaño de pagina
     bool modificada;               // Bit de modificado (dirty)
     bool bit_uso;                  // Para CLOCK/CLOCK-M
-    // bool bit_modificado;        // Para CLOCK-M (puede ser igual a 'modificada')
+    //bool bit_modificado;           // Para CLOCK-M (puede ser igual a 'modificada')
     // int pid;                       // (Opcional) Si la caché es global y hay varios procesos
     bool ocupada;                  // Para saber si la entrada está en uso
     int marco;                     // para traducir direccion TODO: revisar si es correcto
+    bool ptr;
 } t_entrada_cache;
 
 // CICLO DE INSTRUCCION - INICIO

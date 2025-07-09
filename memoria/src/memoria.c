@@ -14,8 +14,9 @@ int main(int argc, char* argv[]) {
     cargar_configuracion("../memoria.config");
     logger = iniciar_logger("../log_memoria.log", "Modulo MEMORIA", valores_memoria.log_level);
 
-    void*           memoria_usuario = malloc(valores_memoria.tam_memoria);
-    tabla_paginas   *tabla          = crear_tabla_paginacion(0);
+    char*           memoria_usuario = malloc(valores_memoria.tam_memoria);
+    t_bitarray      *marcos         = inicializar_bitmap();
+    tabla_paginas   *tabla          = crear_tabla_paginacion(1);
 
     lista_cpu_activas = list_create();
 
@@ -245,7 +246,7 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     tabla->cantidad_entradas    = cantidad_entradas;
     tabla->entradas             = calloc(cantidad_entradas, sizeof(void*));
 
-    if(nivel_actual < cantidad_niveles -1) {
+    if(nivel_actual < cantidad_niveles) {
         for (int i = 0; i < cantidad_entradas; i++){
             tabla->entradas[i] = crear_tabla_paginacion(nivel_actual + 1);
         }
@@ -288,3 +289,11 @@ DUMP_MEMORY: ninguno
 
 EXIT: ninguno
 */
+
+t_bitarray *inicializar_bitmap() {
+    int cantidad_marcos = valores_memoria.tam_memoria/valores_memoria.tam_pagina
+    int espacio_total_bitmap = (cantidad_marcos + 7) / 8;
+    char* bitmap_marcos         =   malloc(espacio_total_bitmap);
+    char* bitmap_marcos         =   memset(bitmap_marcos, 0, espacio_total_bitmap); 
+    return bitarray_create_with_mode(bitmap_marcos, cantidad_marcos, LSB_FIRST);
+}

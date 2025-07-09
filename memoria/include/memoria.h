@@ -7,8 +7,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <pthread.h>
-#include <commons/log.h>
+#include <commons/bitarray.h>
 #include <commons/config.h>
+#include <commons/log.h>
 #include <commons/temporal.h>
 #include "../../utils/include/init.h"
 #include "../../utils/include/server.h"

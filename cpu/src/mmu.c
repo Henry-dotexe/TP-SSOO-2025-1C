@@ -29,6 +29,7 @@ void inicializar_mmu(void) {
     recv(fd_memoria, &mmu_inicial->entradas_por_tabla, sizeof(int), MSG_WAITALL); // recibe entradas por tabla de memoria -> valores_memoria.entradas_por_tabla
     recv(fd_memoria, &mmu_inicial->cantidad_niveles,  sizeof(int), MSG_WAITALL); // recibe cantidad_niveles de memoria -> valores_memoria.cantidad_niveles
 
+    
     // Inicializar valores desde la configuracion
     
     // Inicializar TLB
@@ -142,4 +143,11 @@ void reemplazar_en_tlb(int pagina, int marco, int pid) {
     tlb->entradas[reemplazo].pid = pid;
     tlb->entradas[reemplazo].valido = true;
     tlb->entradas[reemplazo].ultimo_acceso = time(NULL);
+}
+
+t_tpm inicializar_tabla(int cantidad_entradas, int cantidad_niveles) {
+    t_tpm tabla[mmu_inicial.cant_entradas_tabla];
+    for (int i = 0; i < cantidad_entradas; i++) {
+        tabla.entradas[i] = inicializar_tabla(cantidad_entradas, cantidad_niveles - 1);
+    }
 }
