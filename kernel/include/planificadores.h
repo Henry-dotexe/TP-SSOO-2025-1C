@@ -11,6 +11,7 @@ void terminar_procesos(); //Finaliza los procesos segun lo solicitado por CPU
 void crear_hilos_planificador_largo_plazo();
 void crear_hilo_planificador_corto_plazo();
 
+
 //------------------------ PLANIFICADOR LARGO PLAZO ------------------------//
 
 /*Creacion y finalizacion de procesos*/

@@ -437,29 +437,57 @@ int entrada_apuntada(t_entrada_cache* tabla_cache) {
 }
 
 int paso_uno(t_entrada_cache* tabla_cache) {
-    int pos = -1;
+    int pos_retorno = -1;
 
     int pos_apuntada = entrada_apuntada(tabla_cache);
     int registro_vuelta = pos_apuntada;
 
-    bool vuelta_completa = false, victima_encontrada = false;
-    while( !vuelta_completa || !victima_encontrada ) {
+    bool vuelta_completa = false;
+    bool victima_encontrada = false;
+    
+    while( !(vuelta_completa || victima_encontrada) ) {
+        if( !tabla_cache[pos_apuntada].bit_uso && !tabla_cache[pos_apuntada].modificada) {
+            pos_retorno = pos_apuntada;
+            victima_encontrada = true;
+        }
+
         tabla_cache[pos_apuntada].ptr = false;
         tabla_cache[puntero_siguiente(pos_apuntada)].ptr = true;
         pos_apuntada = entrada_apuntada(tabla_cache);
         
-        if( tabla_cache[pos_apuntada].bit_uso == 0 && !tabla_cache[pos_apuntada].modificada == 0) {
-            // TODO: paso_uno
+        if( registro_vuelta == pos_apuntada ) {
+            vuelta_completa = true;
         }
     }
-
-    return pos;
+    return pos_retorno;
 }
 
 int paso_dos(t_entrada_cache* tabla_cache) {
-    int pos = -1;
+    int pos_retorno = -1;
 
-    return pos;
+    int pos_apuntada = entrada_apuntada(tabla_cache);
+    int registro_vuelta = pos_apuntada;
+
+    bool vuelta_completa = false;
+    bool victima_encontrada = false;
+    
+    while( !(vuelta_completa || victima_encontrada) ) {
+        if( !tabla_cache[pos_apuntada].bit_uso && tabla_cache[pos_apuntada].modificada) {
+            pos_retorno = pos_apuntada;
+            victima_encontrada = true;
+        } else {
+            tabla_cache[pos_apuntada].bit_uso = false;
+        }
+
+        tabla_cache[pos_apuntada].ptr = false;
+        tabla_cache[puntero_siguiente(pos_apuntada)].ptr = true;
+        pos_apuntada = entrada_apuntada(tabla_cache);
+        
+        if( registro_vuelta == pos_apuntada ) {
+            vuelta_completa = true;
+        }
+    }
+    return pos_retorno;
 }
 
 int entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
@@ -480,9 +508,6 @@ int entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
             pos = paso_dos(tabla_cache);
             if( pos < 0 ) {
                 pos = paso_uno(tabla_cache);
-                if( pos < 0 ) {
-                    log_warning(logger, "no encontro una victima de reemplazo", LOG_LEVEL_WARNING);
-                }
             }
         }
         pos_retorno = pos;
@@ -490,24 +515,28 @@ int entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
     return pos_retorno;
 }
 
-void add_entrada(t_entrada_cache* tabla_cache) {
+int find_entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
     int pos = -1;
     if( cache_llena(tabla_cache) ) {
-        // TODO: algoritmo de reemplazo entradas cache
         pos = entrada_a_reemplazar(tabla_cache);
     } else {
         pos = entrada_desocupada(tabla_cache);
     }
-    reemplazar_entrada(pos, tabla_cache);
+    if( pos < 0 ) {
+        log_warning(logger, "no encontro una victima de reemplazo", LOG_LEVEL_WARNING);
+    }
+    return pos;
 }
 
-void reemplazar_entrada(int pos, t_entrada_cache* tabla_cache) {
+void actualizar_entrada_en_memoria(int numero_pagina); //log_info(logger, "PID: %d - Memory Update - Página: %d - Frame: <FRAME_EN_MEMORIA_PRINCIPAL>", PID, numero_pagina);
+
+void reemplazar_entrada(int pos, int numero_pagina, t_entrada_cache* tabla_cache) {
     if( tabla_cache[pos].modificada ) {
-        actualizar_entrada_en_memoria(); // TODO
+        actualizar_entrada_en_memoria(numero_pagina); // TODO
     }
     // TODO: algoritmos para obtener valores a reemplazar
     /*
-    tabla_cache[pos].pagina;
+    tabla_cache[pos].pagina = numero_pagina;
     tabla_cache[pos].contenido[0];
     tabla_cache[pos].modificada;
     tabla_cache[pos].bit_uso = true;
@@ -516,6 +545,7 @@ void reemplazar_entrada(int pos, t_entrada_cache* tabla_cache) {
     tabla_cache[pos].ptr = false;
     tabla_cache[puntero_siguiente(pos)].ptr = true;
     */
+   log_info(logger, "PID: %d - Cache Add - Pagina: %d", PID, numero_pagina);
 }
 
 
@@ -553,7 +583,8 @@ int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_paginas, int can
         } else { // MISS Cache
             // TODO: el resto de Read y Write, funcionamiento de MMU
             log_info(logger, "PID: %d - Cache Miss - Pagina: %d", PID, numero_pagina);
-            add_entrada(tabla_cache);
+            int pos = find_entrada_a_reemplazar(tabla_cache);
+            reemplazar_entrada(pos, numero_pagina, tabla_cache);
         }
     } else {
         mmu();

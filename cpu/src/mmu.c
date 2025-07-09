@@ -25,10 +25,13 @@ static t_mmu* mmu_inicial = NULL;
 
 void inicializar_mmu(void) {
     mmu_inicial = malloc(sizeof(t_mmu));
-    recv(fd_memoria, &mmu_inicial->tamanio_pagina,    sizeof(int), MSG_WAITALL); // recibe tamanio de pagina de memoria -> valores_memoria.tam_pagina
-    recv(fd_memoria, &mmu_inicial->entradas_por_tabla, sizeof(int), MSG_WAITALL); // recibe entradas por tabla de memoria -> valores_memoria.entradas_por_tabla
-    recv(fd_memoria, &mmu_inicial->cantidad_niveles,  sizeof(int), MSG_WAITALL); // recibe cantidad_niveles de memoria -> valores_memoria.cantidad_niveles
+    recv(fd_memoria, &tamanio_pagina,    sizeof(int), MSG_WAITALL); // recibe tamanio de pagina de memoria -> valores_memoria.tam_pagina
+    recv(fd_memoria, &entradas_por_tabla, sizeof(int), MSG_WAITALL); // recibe entradas por tabla de memoria -> valores_memoria.entradas_por_tabla
+    recv(fd_memoria, &cantidad_niveles,  sizeof(int), MSG_WAITALL); // recibe cantidad_niveles de memoria -> valores_memoria.cantidad_niveles
 
+    mmu_inicial->cantidad_niveles = cantidad_niveles;
+    mmu_inicial->entradas_por_tabla = entradas_por_tabla;
+    mmu_inicial->tamanio_pagina = tamanio_pagina;
     
     // Inicializar valores desde la configuracion
     
@@ -43,13 +46,28 @@ void inicializar_mmu(void) {
     
 }
 
-void terminar_mmu(void) { // Funcion inicial
+void terminar_mmu(void) {
     if (mmu_inicial != NULL) {
-        free(mmu_inicial->tlb);
+        if (mmu_inicial->tlb) {
+            free(mmu_inicial->tlb->entradas);
+            free(mmu_inicial->tlb->algoritmo_reemplazo);
+            free(mmu_inicial->tlb);
+        }
         free(mmu_inicial);
         mmu_inicial = NULL;
     }
 }
+
+void liberar_tabla(t_tpm tabla, int cantidad_entradas) {
+    if (tabla.entradas && tabla.nivel_actual > 1) {
+        for (int i = 0; i < cantidad_entradas; i++) {
+            liberar_tabla(tabla.entradas[i], cantidad_entradas);
+        }
+        free(tabla.entradas);
+    }
+}
+
+
 
 int traducir_mmu(char* tok_direccion_logica) {
     int direccion_logica = atoi(tok_direccion_logica);
@@ -145,9 +163,29 @@ void reemplazar_en_tlb(int pagina, int marco, int pid) {
     tlb->entradas[reemplazo].ultimo_acceso = time(NULL);
 }
 
+/*
 t_tpm inicializar_tabla(int cantidad_entradas, int cantidad_niveles) {
-    t_tpm tabla[mmu_inicial.cant_entradas_tabla];
+    t_tpm tabla[mmu_inicial->cant_entradas_tabla];
     for (int i = 0; i < cantidad_entradas; i++) {
         tabla.entradas[i] = inicializar_tabla(cantidad_entradas, cantidad_niveles - 1);
     }
+}
+*/
+
+t_tpm inicializar_tabla(int cantidad_entradas, int cantidad_niveles) {
+    t_tpm tabla;
+    tabla.nivel_actual = cantidad_niveles;
+    tabla.entrada_nivel = -1;
+
+    if (cantidad_niveles > 1) {
+        tabla.entradas = malloc(sizeof(t_tpm) * cantidad_entradas);
+        for (int i = 0; i < cantidad_entradas; i++) {
+            tabla.entradas[i] = inicializar_tabla(cantidad_entradas, cantidad_niveles - 1);
+            tabla.entradas[i].entrada_nivel = i;
+        }
+    } else {
+        tabla.entradas = NULL; // En el último nivel ya no hay subtablas
+    }
+
+    return tabla;
 }
