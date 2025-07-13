@@ -8,7 +8,7 @@ typedef enum {
     DUMP_MEMORY,
     EXIT,
     DESCONOCIDA
-} instruccion_t;
+} operador_t;
 
 typedef struct {
     const char* nombre;

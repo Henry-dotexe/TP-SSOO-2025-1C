@@ -1,7 +1,7 @@
 #ifndef MEMORIA_H_
 #define MEMORIA_H_
 
-//#include "recepcion.h"
+#include "declaraciones.h"
 #include <stdlib.h>     //MISMO QUE ABAJO
 #include <stdio.h>  //TODO: Ver si esto tiene que mantenerse cuando cambiemos filepath
 #include <stdint.h>
@@ -9,6 +9,7 @@
 #include <pthread.h>
 #include <commons/bitarray.h>
 #include <commons/config.h>
+#include <commons/list.h>
 #include <commons/log.h>
 #include <commons/temporal.h>
 #include "../../utils/include/init.h"
@@ -39,13 +40,31 @@ typedef struct
 
 typedef struct
 {
-    int accesos_a_tabla;
-    int instrucciones_solicitadas;
-    int bajadas_a_swap;
-    int subidas_a_memoria;
-    int lecturas_de_memoria;
-    int escrituras_de_memoria;
-} metricas;
+    int accesos_a_tabla = 0;
+    int instrucciones_solicitadas = 0;
+    int bajadas_a_swap = 0;
+    int subidas_a_memoria = 0;
+    int lecturas_de_memoria = 0;
+    int escrituras_de_memoria = 0;
+} t_metricas;
+
+typedef struct
+{
+    int pid;
+    int tamanio; //TODO: decifrar en qué unidades está este tamaño. bytes? }
+    const char* nombre_archivo;
+    t_list instrucciones;
+    t_metricas metricas;
+}t_proceso;
+
+typedef struct
+{
+    operador_t operador;
+    const char* arg1;
+    const char* arg2;
+}
+t_instruccion;
+
 //Estructuras para administracion de CPUs
 /*
 typedef enum {
@@ -71,6 +90,7 @@ typedef struct {
 } cpu_conexion_t;
 
 void cargar_configuracion(char* path);
+t_bitarray* inicializar_bitmap();
 //int server_escuchar(char* server_name); //Funcion para recepcion
 void crear_hilo_escucha_cpu();
 void *aceptar_cpu(void* _);
@@ -79,6 +99,7 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de C
 t_log* logger;
 t_config* config;
 t_config_memoria valores_memoria;
+
 
 t_list* lista_cpu_activas = NULL;
 
