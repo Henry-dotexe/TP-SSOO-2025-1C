@@ -12,7 +12,7 @@ typedef enum {
 
 typedef struct {
     const char* nombre;
-    instruccion_t cod_op;
+    operador_t cod_op;
 } OperacionMap;
 
 

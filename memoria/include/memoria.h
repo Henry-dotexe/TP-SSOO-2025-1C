@@ -2,8 +2,8 @@
 #define MEMORIA_H_
 
 #include "declaraciones.h"
-#include <stdlib.h>     //MISMO QUE ABAJO
-#include <stdio.h>  //TODO: Ver si esto tiene que mantenerse cuando cambiemos filepath
+#include <stdlib.h>     
+#include <stdio.h>  
 #include <stdint.h>
 #include <string.h>
 #include <pthread.h>
@@ -33,10 +33,16 @@ typedef struct
 
 typedef struct
 {
-    void **entradas;
+    void **entrada;
     int cantidad_entradas;
     int nivel;
 } tabla_paginas; // hay que incorporar un bit de uso y/o modificado a cada pagina?
+
+typedef struct
+{
+    int marco   = NULL;
+    int pid     = NULL;
+} entrada_final;
 
 typedef struct
 {
@@ -51,9 +57,9 @@ typedef struct
 typedef struct
 {
     int pid;
-    int tamanio; //TODO: decifrar en qué unidades está este tamaño. bytes? }
+    int tamanio;
     const char* nombre_archivo;
-    t_list instrucciones;
+    t_list* instrucciones;
     t_metricas metricas;
 }t_proceso;
 

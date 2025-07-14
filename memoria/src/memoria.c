@@ -101,12 +101,18 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     tabla_paginas *tabla        = malloc(sizeof(tabla_paginas));
     tabla->nivel                = nivel_actual;
     tabla->cantidad_entradas    = cantidad_entradas;
-    tabla->entradas             = calloc(cantidad_entradas, sizeof(void*));
+    tabla->entrada             = calloc(cantidad_entradas, sizeof(void*));
 
     if(nivel_actual < cantidad_niveles) {
         for (int i = 0; i < cantidad_entradas; i++){
-            tabla->entradas[i] = crear_tabla_paginacion(nivel_actual + 1);
+            tabla->entrada[i] = crear_tabla_paginacion(nivel_actual + 1);
         }
+    }
+    else
+    {
+        for (int i = 0; i < cantidad_entradas; i++){
+            tabla->entrada[i] = entrada_final* entrada;
+        } 
     }
 
     return tabla;
@@ -359,7 +365,7 @@ t_proceso* inicializar_proceso(int pid. int tamanio, const char* nombre_archivo)
     log_info(logger, “## PID: <%d> - Proceso Creado - Tamaño: <%d>”, pid, tamanio);
 }
 
-void asignar_memoria (t_proceso proceso, t_bitarray marcos, tabla_paginas tabla) {
+void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tabla) {
     int frames_necesarios = (proceso.tamanio + valores_memoria.tam_pagina - 1) / valores_memoria.tam_pagina
     for (int i = 0; i < frames_necesarios; i++) {
         for (int j = 0; j < total_frames; j++) {
@@ -372,15 +378,36 @@ void asignar_memoria (t_proceso proceso, t_bitarray marcos, tabla_paginas tabla)
     }
 }   
 
+void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
+    for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
+        if (tabla.nivel == valores_memoria.cantidad_niveles && tabla.entrada[i].marco == NULL){
+
+            tabla.entrada[i].marco  = marco;
+            tabla.entrada[i].pid    = proceso.pid;    
+            break;
+        }
+        if (tabla.nivel != valores_memoria.cantidad_niveles) {
+            asignar_marco(proceso, tabla.entrada[i], marco);
+        }        
+    }
+    //TODO: implementar error ante que no tenga marcos para asignar?
+}
+
+
+//TODO: esta función está acá hasta que sepa cómo medir la cantidad de memoria libre restante de forma efectiva.
 bool validar_tamanio(int tamanio) = memoria_libre >= tamanio;
-/*
-void suspender_proceso() {
+
+
+/*TODO: todas estas funciones
+void suspender_proceso(t_proceso proceso) {
+    escribir_swap(proceso);
+    liberar_memoria(proceso);
 }
 
-void des_suspender_proceso() {
+void des_suspender_proceso(t_proceso proceso) {
 }
 
-void finalizar_proceso(t_proceso) {
+void finalizar_proceso(t_proceso proceso) {
 
     log_info(logger, “## PID: <%d> - Proceso Destruido - Métricas - 
     Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>;
@@ -389,13 +416,36 @@ void finalizar_proceso(t_proceso) {
     proceso.metricas.subidas_a_memoria, proceso.metricas.lecturas_de_memoria,
     proceso.metricas.escrituras_de_memoria);
 }
+*/
+int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int[valores_memoria.cantidad_niveles + 1]* direccion_logica) {
+    for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
+        if (tabla.entrada[i] == direccion_logica[tabla.nivel]){
 
-void acceso_tabla_paginas() {
+                proceso.metricas.accesos_a_tabla ++;
+                //TODO: incorporar retardo de acceso.
+                
+                if (tabla.nivel == valores_memoria.cantidad_niveles) {
+                    return tabla.entrada[i].marco;
+                }
+
+                return acceso_tabla_paginas(proceso, tabla.entrada[i], direccion_logica);
+                
+            }
+    }
 }
 
-void acceso_espacio_usuario() {
+char* lectura_memoria(t_proceso* proceso, int direccion_fisica) {
+    proceso.metricas.lecturas_a_memoria++;
+    //implementar lectura
+    // return lectura;
 }
 
+char* escritura_memoria(t_proceso* proceso, int direccion_fisica, char* escritura) {
+    proceso.metricas.escrituras_a_memoria++;
+    //implementar escritura
+    return "OK";
+}
+/*
 void leer_pagina_completa() {
 }
 
