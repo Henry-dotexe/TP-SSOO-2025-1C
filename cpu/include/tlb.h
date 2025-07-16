@@ -1,0 +1,20 @@
+#ifndef TLB_H_
+#define TLB_H_
+
+#include "cpu.h"
+
+typedef struct {
+    int pagina;
+    int marco;
+    t_temporal* condicion_reemplazo;
+} t_tlb_entrada;
+
+t_tlb_entrada* inicializar_tabla_tlb();
+
+void tabla_tlb_destroy(t_tlb_entrada* tabla_tlb);
+
+bool tlb_entrada_hit(t_tlb_entrada* tabla_tlb, int numero_pagina);
+
+bool tlb_habilitada();
+
+#endif

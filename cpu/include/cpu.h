@@ -10,15 +10,21 @@ void cargar_configuracion(char* path);
 
 // CICLO DE INSTRUCCION - INICIO
 t_list* fetch();
+
 t_instruccion* decode(t_list* paquete_instruccion);
 
 void execute_WriteOrRead(t_instruccion* instruccion, int* PC, int direccion_fisica);
+
 void execute(t_instruccion* instruccion);
-void syscall(t_instruccion* instruccion);
 
 bool check_interrupt();
-void enviar_contexto_a_kernel(int PID, int PC);
 // CICLO DE INSTRUCCION - FIN
+
+void syscall(t_instruccion* instruccion);
+
+int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina);
+
+void enviar_contexto_a_kernel(int PID, int PC);
 
 /* 
 BORRAR DESDE ACA
@@ -51,18 +57,6 @@ typedef struct { // Archivo de configuracion del cpu
     int   retardo_cache;
     char* log_level;
 } t_config_cpu;
-
-typedef struct {
-    int pagina;                    // Número de página lógica
-    char contenido[64];            // TODO: revisar consigna de memoria, si puede o no variar el tamaño de pagina
-    bool modificada;               // Bit de modificado (dirty)
-    bool bit_uso;                  // Para CLOCK/CLOCK-M
-    //bool bit_modificado;           // Para CLOCK-M (puede ser igual a 'modificada')
-    // int pid;                       // (Opcional) Si la caché es global y hay varios procesos
-    bool ocupada;                  // Para saber si la entrada está en uso
-    int marco;                     // para traducir direccion TODO: revisar si es correcto
-    bool ptr;
-} t_entrada_cache;
 
 // CICLO DE INSTRUCCION - INICIO
 typedef struct { // Representación de una instrucción interpretada
