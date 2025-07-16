@@ -40,6 +40,7 @@ typedef struct
 
 typedef struct
 {
+    int nivel;
     int marco   = NULL;
     int pid     = NULL;
 } entrada_final;
@@ -61,6 +62,7 @@ typedef struct
     const char* nombre_archivo;
     t_list* instrucciones;
     t_metricas metricas;
+    t_list* marcos_ocupados = list_create();
 }t_proceso;
 
 typedef struct
@@ -110,10 +112,13 @@ t_config_memoria valores_memoria;
 t_list* lista_cpu_activas = NULL;
 
 //int fd_cpu;
-int fd_kernel;
-int fd_memoria;
-int fd_server_cpu;
-int fd_client_cpu;
+int     fd_kernel;
+int     fd_memoria;
+int     fd_server_cpu;
+int     fd_client_cpu;
+char*   memoria_usuario;
+int     memoria_disponible;
+
 
 #endif 
 

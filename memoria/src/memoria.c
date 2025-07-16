@@ -23,6 +23,9 @@ int main(int argc, char* argv[]) {
     t_bitarray      *marcos         = inicializar_bitmap();
     tabla_paginas   *tabla          = crear_tabla_paginacion(1);
 
+    //VARIABLES UTILES
+    memoria_disponible = valores_memoria.tam_memoria;
+
     lista_cpu_activas = list_create();
 
     //----------------------------------- CONEXIONES -----------------------------------//
@@ -357,7 +360,7 @@ t_proceso* inicializar_proceso(int pid. int tamanio, const char* nombre_archivo)
     t_proceso* proceso;
     proceso.pid             = pid;
     proceso.tamanio         = tamanio; //hacer que la función chequee tamanio, maybe con bitarray_get_max_bit (t_bitarray *)
-    proceso.nomre_archivo   = nombre_archivo;
+    proceso.nombre_archivo   = nombre_archivo;
     proceso.instrucciones   = leer_instrucciones(proceso);
 
     asignar_memoria(proceso);
@@ -370,6 +373,7 @@ void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tab
     for (int i = 0; i < frames_necesarios; i++) {
         for (int j = 0; j < total_frames; j++) {
             if (bitarray_test_bit(marcos, j) == 0) {
+                asignar_marco(proceso, tabla, j);
                 bitarray_set_bit(marcos, j);
                 //TODO: función que asigna marcos a páginas de la tabla, y agrega las métricas de cada acceso de tabla.
                 // Con qué criterio voy llenando las tablas de páginas y cómo las mantengo a mano? las anoto con mi proceso?
@@ -380,29 +384,85 @@ void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tab
 
 void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
     for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
-        if (tabla.nivel == valores_memoria.cantidad_niveles && tabla.entrada[i].marco == NULL){
-
-            tabla.entrada[i].marco  = marco;
-            tabla.entrada[i].pid    = proceso.pid;    
-            break;
-        }
+        
         if (tabla.nivel != valores_memoria.cantidad_niveles) {
             asignar_marco(proceso, tabla.entrada[i], marco);
         }        
+        
+        if (tabla.nivel == valores_memoria.cantidad_niveles && tabla.entrada[i].marco == NULL){
+            tabla.entrada[i].marco  = marco;
+            tabla.entrada[i].pid    = proceso.pid;
+            list_add(proceso.marcos_ocupados, marco);    
+            memoria_disponible -= valores_memoria.tam_pagina;
+            break;
+        }
     }
     //TODO: implementar error ante que no tenga marcos para asignar?
 }
 
 
 //TODO: esta función está acá hasta que sepa cómo medir la cantidad de memoria libre restante de forma efectiva.
-bool validar_tamanio(int tamanio) = memoria_libre >= tamanio;
+bool validar_tamanio(int tamanio) {
+    return (memoria_disponible >= tamanio);
+}
 
 
-/*TODO: todas estas funciones
+TODO: todas estas funciones
 void suspender_proceso(t_proceso proceso) {
-    escribir_swap(proceso);
+    escribir_swap(valores_memoria.path_swapfile, );
     liberar_memoria(proceso);
 }
+
+void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla){
+    for(int i = 0; i < valores_memoria.cantidad_niveles; i++){
+        for(int j = 0; j < valores_memoria.entradas_tabla: j++){
+            
+            if( tabla.entrada[j].nivel  == valores_memoria.cantidad_niveles && 
+                tabla.entrada[j].pid    == proceso.pid) {
+                tabla.entrada[j].marco  = NULL;
+                tabla.entrada[j].pid    = NULL;
+                memoria_disponible += valores_memoria.tam_pagina;
+            }
+            liberar_memoria(proceso, tabla.entrada[j]);
+
+        }
+    }
+    
+}
+
+int escribir_swap(t_proceso* proceso) {
+    while (!list_is_empty(proceso.marcos_ocupados)){
+        int marco_a_desocupar = list_remove(proceso.marcos_ocupados, 0);
+        int puntero = memoria_usuario + marco_a_desocupar * valores_memoria.tam_pagina
+        escribir_marco_swap(valores_memoria.path_swapfile, )
+    }
+
+}
+
+int escribir_marco_swap(const char path_swapfile, const void *puntero_memoria, size_ tamanio_escritura) {
+    FILE *fp = fopen(path_swapfile, "wb");  // Abrir en modo escritura binaria
+    if (!fp) {
+        perror("Error abriendo el archivo de swap");
+        return -1;
+    }
+
+    size_t escritos = fwrite(puntero_memoria, 1, tamanio_escritura, fp);
+    if (escritos ! tamanio_escritura) {
+        perror("Error al escribir en el archivo de swap");
+        fclose(fp);
+        return -1;
+    }
+
+    if (fclose(fp) != 0) {
+        perror("Error al cerrar el archivo de swap");
+        return -1;
+    }
+
+    return 0;
+}
+
+
+/*
 
 void des_suspender_proceso(t_proceso proceso) {
 }
