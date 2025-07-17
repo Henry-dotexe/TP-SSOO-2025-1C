@@ -9,12 +9,12 @@ t_PCB* crear_pcb(char* path, int size_proceso){
     pcb->program_counter = 0; //Inicializo el contador de programa en 0
     pcb->estado = NEW; 
     for(int i = 0; i < 7; i++) { //Inicializo las metricas de estado y tiempo por estado
-        pcb->metricas_estado[i] = 0; 
-        pcb->metricas_tiempo_por_estado[i] = 0.0;
+        pcb->ME[i] = 0; 
+        pcb->MT[i] = 0.0;
     }
     pcb->nombre_archivo = strdup(path); //Copio el nombre del archivo al PCB
     pcb->tamanio_archivo = size_proceso; //Seteo el tamanio del archivo
-    //pcb->lista_mutex = list_create(); //TODO Creo la lista de mutex del PCB
+
 
     log_debug(logger, "PCB creado con PID %d", pcb->pid);
     return pcb;
@@ -46,7 +46,6 @@ void inicializar_proceso(t_PCB* pcb){
 }
 
 t_PCB* planificar_fifo_largo(){
-    sem_wait(&sem_proceso_en_NEW); //Espera a que haya al menos un proceso en NEW
     pthread_mutex_lock(&mutex_cola_NEW);
     t_PCB* pcb = list_remove(cola_NEW, 0); //Saco el primer PCB de la cola NEW para inicializarlo
     pthread_mutex_unlock(&mutex_cola_NEW);
@@ -65,13 +64,11 @@ t_PCB* buscar_PCB(int pid){
         t_PCB* pcb = (t_PCB*) elemento;
         return pcb->pid == pid;
     };
-    //mutex
     t_PCB* pcb = list_find(lista_PCB, (void*) buscar_pcb_por_pid);
-    //mutex
     return pcb;
 }
 
-int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso){ //TODO 3er Checkpoint: Completar
+int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso){
     //Retorna true si la memoria tiene espacio para el proceso, false si no hay espacio
     //TODO Iniciar conexion
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
@@ -91,7 +88,7 @@ void iniciar_procesos(){
     //Funcion para hilo de planificador largo plazo que crea los procesos (PCB) en NEW y los pasa a READY
     //Los procesos nuevos solicitados por CPU se crean en la funcion de atender_CPU
     while(1){
-        
+        sem_wait(&sem_proceso_en_NEW); //Espera a que haya al menos un proceso en NEW
         t_PCB* pcb = planificar_fifo_largo(); //Obtengo siguiente proceso a ejecutar de la cola NEW
         
         bool respuesta = solicitar_creacion_proceso_a_memoria(pcb->pid, pcb->tamanio_archivo); //Consulta a memoria por espacio para el archivo
@@ -120,13 +117,14 @@ void terminar_procesos(){
 
     while(1){
         //TODO wait confirmacion de memoria sobre fin de proceso
+        int pid = 0; //TODO Recibir PID del proceso a finalizar desde Memoria
         sem_wait(&sem_proceso_terminado); //Espera a que haya un proceso terminado para eliminarlo
         //mutex
         pthread_mutex_lock(&mutex_lista_PCB); 
         t_PCB* pcb = list_remove_by_condition(lista_PCB,_buscar_pcb); //elimino el PCB de la lista de procesos
         pthread_mutex_unlock(&mutex_lista_PCB);
-        //TODO Guardar la lista de metricas del pcb
-        //free(pcb->lista_mutex);
+        log_info(logger, "## (<%d>) - Métricas de estado: NEW (%d) (%f), READY (%d) (%f), EXEC (%d) (%f), BLOCKED (%d) (%f), SUSPENDED BLOCKED (%d) (%f), SUSPENDED READY (%d) (%f)",pcb->pid,pcb->ME[0],pcb->MT[0],pcb->ME[1],pcb->MT[1],pcb->ME[2],pcb->MT[2],pcb->ME[3],pcb->MT[3],pcb->ME[4],pcb->MT[4],pcb->ME[5],pcb->MT[5],pcb->ME[6],pcb->MT[6]);
+        log_info(logger, "Se finaliza el proceso con PID %d", pcb->pid);
         free(pcb);
         //TODO Loguear metricas de proceso finalizado
         
@@ -152,7 +150,7 @@ void crear_hilos_planificador_largo_plazo(){
     log_debug(logger, "Hilos de planificacion largo plazo creado");
 }
 
-void inicializar_semaforos(){
+void inicializar_semaforos(){ //TODO Terminar
 
     sem_init(&sem_proceso_en_NEW, 0, 0); //Semaforo para cuando haya al menos un proceso en new
     sem_init(&sem_memoria_liberada, 0, 0); //Semaforo para cuando haya memoria liberada para iniciar procesos nuevos

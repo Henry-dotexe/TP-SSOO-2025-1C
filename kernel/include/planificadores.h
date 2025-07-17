@@ -27,7 +27,9 @@ t_PCB* buscar_PCB(int pid);
 void inicializar_proceso(t_PCB* pcb); 
 
 /*Bloqueo de hilos - Manejo cola Blocked u otras colas de bloqueado*/
-void bloquear_proceso(t_PCB* pcb); 
+//Bloquea el proceso en la cola de bloqueados
+void bloquear_proceso(t_PCB* pcb);
+//Desbloquea el proceso y 
 void desbloquear_proceso(int pid); 
 
 /* Finalizacion de procesos */
@@ -44,9 +46,10 @@ void planificar_sjf(); //Pendiente desarrollar
 void planificar_sjf_con_desalojo(); //Pendiente desarrollar
 void dispatch_proceso(); //Pendiente
 void dispatch(); //Dispatch sin semaforo para proceso que vuelven al cpu instantaneamente
-void desalojar_proceso_en_ejecucion(); //En proceso
-
+void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu); //Desaloja el proceso en ejecucion y lo devuelve a la cola de READY.
+void encolar_proceso_en_ready(t_PCB* pcb); //Encola un proceso en READY
 //Manejo de CPU
+const char* nombre_estado_proceso(t_PCB* pcb); //Devuelve el nombre del estado del proceso
 
 cpu_conexion_t* buscar_cpu_libre(); 
 

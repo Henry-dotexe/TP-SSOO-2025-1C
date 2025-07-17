@@ -1,5 +1,7 @@
 #include "../include/kernel.h"
 
+/* CPU (Dispositivo)*/
+
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) { 
     
     void* buscar_cpu_por_id(void* elemento) {
@@ -53,6 +55,43 @@ void crear_hilos_escucha_cpu() {
     pthread_detach(hilo_interrupt);
     log_debug(logger, "Hilos de escucha de CPU creados");
 }
+
+void* aceptar_dispatch(void* _) {
+
+    while (1) {
+        fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
+        //TODO Duda: se recibe handshake por cada CPU? O se crea logica para reconocimiento mediante la recepcion del id de CPU?
+        
+        //Recibo el id de CPU para identificarla
+        int id_cpu;
+        recv(fd_client_cpu_dispatch, &id_cpu, sizeof(int), MSG_WAITALL);
+
+        //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
+        cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
+        cpu->socket_dispatch = fd_client_cpu_dispatch;
+        log_debug(logger, "Socket dispatch registrado para CPU %d", cpu->id_cpu);
+        registrar_cpu(cpu); //Si ya tiene interrupt, marca la cpu como registrada para ser usada
+    }
+}
+
+void* aceptar_interrupt(void* _) {
+
+    while (1) {
+        fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
+
+        //Recibo el id de CPU para identificarla
+        int id_cpu;
+        recv(fd_client_cpu_interrupt, &id_cpu, sizeof(int), MSG_WAITALL);
+
+        //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
+        cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
+        cpu->socket_interrupt = fd_client_cpu_interrupt;
+        log_debug(logger, "Socket interrupt registrado para CPU %d", cpu->id_cpu);
+        registrar_cpu(cpu); //Si ya tiene dispatch, marca la cpu como registrada para ser usada
+    }
+}
+
+/* Dispositivos IO */
 
 void crear_hilo_escucha_io(){
     pthread_t hilo_io;
@@ -124,38 +163,16 @@ void crear_hilo_atencion_io(io_conexion_t* io) {
     log_debug(logger, "Hilo de atencion creado para IO %s", io->nombre);
 }
 
-void* aceptar_dispatch(void* _) {
+io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo) {
 
-    while (1) {
-        fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
-        //TODO Duda: se recibe handshake por cada CPU? O se crea logica para reconocimiento mediante la recepcion del id de CPU?
-        
-        //Recibo el id de CPU para identificarla
-        int id_cpu;
-        recv(fd_client_cpu_dispatch, &id_cpu, sizeof(int), MSG_WAITALL);
-
-        //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
-        cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
-        cpu->socket_dispatch = fd_client_cpu_dispatch;
-        log_debug(logger, "Socket dispatch registrado para CPU %d", cpu->id_cpu);
-        registrar_cpu(cpu); //Si ya tiene interrupt, marca la cpu como registrada para ser usada
-    }
+    void* buscar_dispositivo_io(void* elemento) {
+        io_conexion_t* io = (io_conexion_t*) elemento;
+        return strcmp(io->nombre, nombre_dispositivo) == 0;
+    };
+    
+    io_conexion_t* dispositivo_io = list_find(lista_io_activas, (void*) buscar_dispositivo_io);
+    
+    return dispositivo_io;
 }
 
-void* aceptar_interrupt(void* _) {
-
-    while (1) {
-        fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
-
-        //Recibo el id de CPU para identificarla
-        int id_cpu;
-        recv(fd_client_cpu_interrupt, &id_cpu, sizeof(int), MSG_WAITALL);
-
-        //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
-        cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
-        cpu->socket_interrupt = fd_client_cpu_interrupt;
-        log_debug(logger, "Socket interrupt registrado para CPU %d", cpu->id_cpu);
-        registrar_cpu(cpu); //Si ya tiene dispatch, marca la cpu como registrada para ser usada
-    }
-}
 

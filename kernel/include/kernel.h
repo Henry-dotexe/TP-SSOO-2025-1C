@@ -28,21 +28,23 @@ typedef enum {
     READY,
     EXEC,
     BLOCKED,
+    SUSPENDED_BLOCKED,
+    SUSPENDED_READY,
     EXIT
 } t_estado_proceso;
 typedef struct t_PCB{
     int pid; //Process ID
     int program_counter;
     t_estado_proceso estado; //Estado del proceso
-    int metricas_estado[7]; //TODO asignar posicion a cada estado
-    float metricas_tiempo_por_estado[7];
-    //Revisar si seran necesarios los siguientes:
-    //t_list *lista_mutex;
-    char* nombre_archivo;
-    int tamanio_archivo;
+    int ME[7]; //Metricas de estado: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
+    float MT[7];// Metricas de tiempo por estado. Estados: del proceso
+    int ME[7]; //Metricas de estado: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
+
+    //char* nombre_archivo;
+    //int tamanio;
 }t_PCB;
 
-//Estructuras para administracion de CPUs
+//Estructuras para administracion de dispositivos IO y CPU
 typedef enum {
     CPU_LIBRE,
     CPU_OCUPADA,
@@ -58,7 +60,6 @@ typedef struct {
     pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia CPU (Dispatch)
 } cpu_conexion_t;
 
-//Estructuras para administracion de IO
 typedef struct {
     char* nombre; // Ej: "DISCO"
     int socket;
@@ -78,6 +79,7 @@ void cargar_configuracion(char* path);
 void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
 void crear_hilos_escucha_cpu(); //Crea los hilos de escucha de CPU por dispatch e interrupt
 void crear_hilo_escucha_io(); //Crea el hilo de escucha para dispositivos IO
+void inicializar_estructuras(); //Inicializa las estructuras globales del kernel
 void inicializar_semaforos(); //Para cuando se incluyan semaforos
 
 //Conexion con IO
@@ -94,7 +96,8 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de C
 void registrar_cpu(cpu_conexion_t* cpu); //Marca la CPU como registrada si tiene los dos sockets y la agrega a la lista de CPU activas
 void crear_hilo_atencion_cpu(cpu_conexion_t* cpu); //Recibe CPU creada y crea hilo para atenderla
 static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
-
+const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
+//buscar_cpu_libre() es una funcion de plani corto plazo
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 
@@ -126,6 +129,7 @@ extern int fd_server_io;
 
 //Semaforos binarios y mutex
 extern sem_t sem_proceso_en_NEW; 
+extern sem_t sem_proceso_en_READY; //Semaforo para indicar que hay un proceso en READY
 extern sem_t sem_proceso_terminado; //Semaforo para indicar terminacion de proceso
 extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria
 
@@ -133,6 +137,7 @@ extern pthread_mutex_t mutex_proceso_ejecutando;
 extern pthread_mutex_t mutex_proceso_a_ejecutar;
 extern pthread_mutex_t mutex_cola_NEW;
 extern pthread_mutex_t mutex_cola_READY;
+extern pthread_mutex_t mutex_cola_BLOCKED;
 extern pthread_mutex_t mutex_lista_PCB;
 
 #endif /* KERNEL_H_ */

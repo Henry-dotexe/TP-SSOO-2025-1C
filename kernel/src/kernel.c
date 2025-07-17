@@ -8,8 +8,8 @@ int main(int argc, char* argv[]) {
 	logger = iniciar_logger("../log_kernel.log", "Modulo KERNEL", valores_kernel.log_level);
 
     //Inicializaciones
-    lista_cpu_activas = list_create();
-    
+    inicializar_estructuras(); 
+    inicializar_semaforos();
     //----------------------------------- CONEXIONES -----------------------------------//
 
     //Conexion como cliente
@@ -34,10 +34,24 @@ int main(int argc, char* argv[]) {
     
     /* Fin de programa */
     destruir_listas();
-    int conexiones[] = {fd_server_cpu_interrupt, fd_client_cpu_interrupt, fd_server_cpu_dispatch,fd_client_cpu_dispatch, fd_memoria,fd_server_io,fd_client_io, -1}; //-1 es valor de corte
+    int conexiones[] = {fd_server_cpu_interrupt, fd_server_cpu_dispatch, fd_memoria,fd_server_io, -1}; //-1 es valor de corte
 	terminar_programa(conexiones, logger, config);
     log_debug(logger,"Fin de programa");
     return 0;
+}
+
+void inicializar_estructuras() {
+    //FIXME Completar inicializacion de estructuras segun avance desarrollo
+    lista_cpu_activas = list_create();
+    lista_io_activas = list_create(); 
+    lista_PCB = list_create();
+    cola_NEW = list_create();
+    cola_READY = list_create();
+    cola_BLOCKED = list_create();
+    cola_SUSPENDED_BLOCKED = list_create();
+    cola_SUSPENDED_READY = list_create();
+    nro_procesos = 0;
+
 }
 
 void cargar_configuracion(char* path) { 
@@ -64,12 +78,14 @@ void destruir_listas(){
     void liberar_elemento(void* elemento) {
         free(elemento);
     };
-    //TODO Completar liberacion de listas segun avance desarrollo. Considerar liberacion de sub-listas en caso de haberlas.
+    //FIXME Completar liberacion de listas segun avance desarrollo. Considerar liberacion de sub-listas en caso de haberlas.
     list_destroy_and_destroy_elements(lista_cpu_activas, liberar_elemento);
-    //list_destroy_and_destroy_elements(lista_PCB, liberar_elemento);
-    //list_destroy_and_destroy_elements(cola_READY, liberar_elemento);
-    //list_destroy_and_destroy_elements(lista_BLOCKED, liberar_elemento);
-    //list_destroy_and_destroy_elements(cola_SUSPENDED_BLOCKED, liberar_elemento);
-    //list_destroy_and_destroy_elements(cola_SUSPENDED_READY, liberar_elemento);
+    list_destroy_and_destroy_elements(lista_io_activas, liberar_elemento);
+    list_destroy_and_destroy_elements(lista_PCB, liberar_elemento);
+    list_destroy_and_destroy_elements(cola_NEW, liberar_elemento);
+    list_destroy_and_destroy_elements(cola_READY, liberar_elemento);
+    list_destroy_and_destroy_elements(cola_BLOCKED, liberar_elemento);
+    list_destroy_and_destroy_elements(cola_SUSPENDED_BLOCKED, liberar_elemento);
+    list_destroy_and_destroy_elements(cola_SUSPENDED_READY, liberar_elemento);
 }
 
