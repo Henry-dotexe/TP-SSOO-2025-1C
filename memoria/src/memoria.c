@@ -3,9 +3,7 @@
 
 int main(int argc, char* argv[]) {
     /*TODO: IMPORTANTES: 
-        -ordenar este código. 
-        -descifrar cómo se obtiene el tamaño de un proceso (lo envía kernel o se calcula del txt?)
-        -implementar acceso al swapfile.bin
+        -ordenar este código.    
         -implementar servidor multihilo para cpu (y para kernel?)
         -armar las interacciones con memoria (usar bitarray.h, process.h y memory.h)
         -introducir los logs necesarios
@@ -15,16 +13,18 @@ int main(int argc, char* argv[]) {
     logger = iniciar_logger("../log_memoria.log", "Modulo MEMORIA", valores_memoria.log_level);
 
     //valores que me facilitan la vida si tengo declarados en algún lado y tengo que ver a donde mover:
-    int total_frames    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina
-    int memoria_libre = valores_memoria.tam_memoria
+    int total_frames    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;
                         
 
     char*           memoria_usuario = malloc(valores_memoria.tam_memoria);
     t_bitarray      *marcos         = inicializar_bitmap();
     tabla_paginas   *tabla          = crear_tabla_paginacion(1);
+    FILE            *swapfile       = inicializar_swapfile();
 
     //VARIABLES UTILES
-    memoria_disponible = valores_memoria.tam_memoria;
+
+    base                = memoria_usuario;
+    memoria_disponible  = valores_memoria.tam_memoria;
 
     lista_cpu_activas = list_create();
 
@@ -34,42 +34,15 @@ int main(int argc, char* argv[]) {
     fd_kernel = esperar_cliente(fd_memoria,logger,"KERNEL");
     recibir_handshake(fd_kernel, logger);
 
-    /*
-    fd_cpu = esperar_cliente(fd_memoria,logger,"CPU");
-    recibir_handshake(fd_cpu, logger);
-    */
     fd_server_cpu = iniciar_servidor(valores_memoria.puerto_escucha_cpu, logger, "MEMORIA - CPU");
     crear_hilo_escucha_cpu();
-
-    // Atender a CPU y Kernel
-    //while(server_escuchar("MEMORIA")); //Funcion que estara en recepcion
-
-    // paquete_instruccion: codigo_operacion , [parametros]
-    //TODO: inicializar stream del pseudocodigo a memoria.c y enganchar el ifstream a la seria_
-    //TODO: lizacion del paquete.
-    //TODO: plantear como memoria identifica el fin de una operacion y reconoce cada argumento.
 
     // Envio config de mmu
     enviar_configuracion_mmu(fd_cpu);
     
-    //---------------LECTURA DE INSTRUCCIONES A CPU----------------------//
-    /*FILE* archivo = abrir_archivo("../include/pseudocodigo.txt");
-    char linea[256]; // buffer para cada línea
-
-    while(fgets(linea, sizeof(linea), archivo) != NULL) {
-        char* token = strtok(linea, " ");
-        t_paquete paquete_instruccion = *crear_paquete(token);
-
-        while(sizeof(linea) != NULL) {
-            token = strtok(linea, "");
-            agregar_a_paquete(paquete_instruccion,token, sizeof(token));
-        }
-    }
-
-    fclose(archivo);*/
 
     /* Fin de programa */
-    destruir_listas();
+    //destruir_listas();
     int conexiones[] = {fd_memoria, fd_server_cpu, -1}; // Agregar -1 como valor sentinel
 	terminar_programa(conexiones, logger, config);
 
@@ -106,12 +79,6 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     tabla->cantidad_entradas    = cantidad_entradas;
     tabla->entrada             = calloc(cantidad_entradas, sizeof(void*));
 
-    /*
-    TODO: Faltaria un while o un contador?
-    
-    Sin un while solo se crearia la tabla de nivel 1, y no se crearian las tablas de los niveles siguientes. 
-    */  
-    
     if(nivel_actual < cantidad_niveles) {
         for (int i = 0; i < cantidad_entradas; i++){
             tabla->entrada[i] = crear_tabla_paginacion(nivel_actual + 1);
@@ -120,36 +87,39 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     else
     {
         for (int i = 0; i < cantidad_entradas; i++){
-            tabla->entrada[i] = entrada_final* entrada;
+            tabla->entrada[i] = crear_entrada_final();
         } 
     }
 
     return tabla;
 }
 
+entrada_final* crear_entrada_final() {
+    entrada_final *entrada = malloc(sizeof(entrada_final));
+    entrada->nivel = valores_memoria.cantidad_niveles; 
+    entrada->marco = -1; // Inicialmente sin marco asignado
+    entrada->pid = -1; // Inicialmente sin PID asignado
+    return entrada;
+}
+
 t_bitarray *inicializar_bitmap() {
-    int cantidad_marcos = total_frames;
+    int cantidad_marcos = valores_memoria.tam_memoria / valores_memoria.tam_pagina;
     int espacio_total_bitmap = (cantidad_marcos + 7) / 8;
     char* bitmap_marcos         =   malloc(espacio_total_bitmap);
-    char* bitmap_marcos         =   memset(bitmap_marcos, 0, espacio_total_bitmap); 
+    memset(bitmap_marcos, 0, espacio_total_bitmap); 
     return bitarray_create_with_mode(bitmap_marcos, cantidad_marcos, LSB_FIRST);
 }
 
-void crear_hilo_escucha_cpu(){
-    pthread_t hilo_cpu;
-    pthread_create(&hilo_cpu, NULL, (void*) aceptar_cpu, NULL);
-    pthread_detach(hilo_cpu);
-    log_debug(logger, "Hilo de escucha de CPU creado");
+FILE *inicializar_swapfile() {
+    FILE *swapfile = fopen(valores_memoria.path_swapfile, "r+b");
+    if (swapfile == NULL) {
+        perror("Error al abrir el archivo de swap");
+        exit(EXIT_FAILURE);
+    }
+    return swapfile;
 }
 
-/* 
-    - Por cada PID, leer las instrucciones y guardarlas de forma estructurada para poder devolverlas a CPU 
-(cómo las guardo y se las mando?)
-    - Inicializar swapfile.bin
-    - Inicializar listado de métricas por proceso
-
-*/
-// ----------------------------------------------------------------------------------------------
+// CONEXIONES
 
 // Función para aceptar nuevas conexiones de CPU
 void* aceptar_cpu(void* _) {
@@ -159,7 +129,13 @@ void* aceptar_cpu(void* _) {
         // Recibir ID de CPU
         int id_cpu;
         recv(fd_client_cpu, &id_cpu, sizeof(id_cpu), MSG_WAITALL);
-        
+
+        //Enviar configuración específica del MMU al CPU
+        enviar_configuracion_mmu(fd_client_cpu);
+    
+        //Establecer handshake con CPU
+        recibir_handshake(fd_client_cpu, logger);
+
         // Crear o actualizar conexión
         cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
         
@@ -176,23 +152,27 @@ void* aceptar_cpu(void* _) {
     }
 }
 
-void destruir_listas(){
-    void liberar_elemento(void* elemento) {
-        free(elemento);
-    };
-    list_destroy_and_destroy_elements(lista_cpu_activas, liberar_elemento);
+void enviar_configuracion_mmu(int fd_cpu) {
+    int tam_pagina = valores_memoria.tam_pagina;
+    int cant_niveles = valores_memoria.cantidad_niveles;
+    
+    send(fd_cpu, &tam_pagina, sizeof(int), 0);
+    send(fd_cpu, &cant_niveles, sizeof(int), 0);
+}
+
+void crear_hilo_escucha_cpu(){
+    pthread_t hilo_cpu;
+    pthread_create(&hilo_cpu, NULL, (void*) aceptar_cpu, NULL);
+    pthread_detach(hilo_cpu);
+    log_debug(logger, "Hilo de escucha de CPU creado");
 }
 
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) { 
-    // Función auxiliar para buscar CPU por ID
-    void* buscar_cpu_por_id(void* elemento) {
-        cpu_conexion_t* cpu = (cpu_conexion_t*) elemento;
-        return cpu->id_cpu == id_cpu;
-    }
     
     // Buscar la CPU en la lista de CPUs activas
+    id_cpu_a_buscar = id_cpu; // Asignar el ID de CPU a buscar
     cpu_conexion_t* cpu = list_find(lista_cpu_activas, buscar_cpu_por_id);
-
+    
     if (cpu == NULL) { 
         // Si no existe la CPU, se crea una nueva
         cpu = malloc(sizeof(cpu_conexion_t));
@@ -210,11 +190,16 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
         
         log_debug(logger, "CPU %d agregada a la lista", cpu->id_cpu);
     }
-
+    
     return cpu;
 }
 
-// Función para manejar cada conexión de CPU
+// Función auxiliar para buscar CPU por ID
+bool buscar_cpu_por_id(void* elemento) {
+        cpu_conexion_t* cpu = (cpu_conexion_t*) elemento;
+        return cpu->id_cpu == id_cpu_a_buscar;
+    }
+
 void* manejar_conexion_cpu(void* arg) {
     cpu_conexion_t* cpu = (cpu_conexion_t*)arg;
     
@@ -225,7 +210,7 @@ void* manejar_conexion_cpu(void* arg) {
             log_error(logger, "Error en conexión con CPU %d", cpu->id_cpu);
             break;
         }
-
+        
         // Procesar según el tipo de operación
         switch(tipo_operacion) {
             case SOLICITUD_INSTRUCCION:
@@ -248,7 +233,7 @@ void* manejar_conexion_cpu(void* arg) {
                 break;
         }
     }
-
+    
     // Limpiar conexión
     pthread_mutex_lock(&cpu->mutex);
     cpu->activo = false;
@@ -257,14 +242,41 @@ void* manejar_conexion_cpu(void* arg) {
     return NULL;
 }
 
-operador_t obtener_codigo_operacion(const char* nombre) {
-    for (size_t i = 0; i < NUM_INSTRUCCIONES; ++i) {
-        if (strcmp(nombre, operaciones[i].nombre) == 0) {
-            return operaciones[i].cod_op;
-        }
+
+
+
+
+
+
+
+// LECTURA DE UN PROCESO
+
+t_proceso* inicializar_proceso(int pid, int tamanio, const char* nombre_archivo) {
+    if (pid < 0 || tamanio <= 0 || nombre_archivo == NULL || tamanio > memoria_disponible) {
+        perror("Error al inicializar el proceso");
+        return NULL;
     }
-    return DESCONOCIDA;
+    t_proceso* proceso = malloc(sizeof(t_proceso));
+    proceso->pid = pid;
+    proceso->tamanio = tamanio;
+    proceso->nombre_archivo = strdup(nombre_archivo);
+    proceso->instrucciones = list_create();
+    procesar_archivo(nombre_archivo, proceso->instrucciones);
+    proceso->metricas = (t_metricas) {
+        .accesos_a_tabla = 0,
+        .instrucciones_solicitadas = 0,
+        .bajadas_a_swap = 0,
+        .subidas_a_memoria = 0,
+        .lecturas_de_memoria = 0,
+        .escrituras_de_memoria = 0
+    };
+    proceso->marcos_ocupados = list_create();
+    
+    log_info(logger, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", pid, tamanio);
+
+    return proceso;
 }
+
 FILE* abrir_archivo(const char* nombre_archivo) {
     FILE* archivo = fopen(nombre_archivo, "r");
     if (archivo == NULL) {
@@ -273,15 +285,17 @@ FILE* abrir_archivo(const char* nombre_archivo) {
     }
     return archivo;
 }
-void procesar_archivo(const char* nombre_archivo, t_list lista_instrucciones) {
+
+void procesar_archivo(const char* nombre_archivo, t_list* lista_instrucciones) {
     FILE* archivo = fopen(nombre_archivo, "r");
     char linea[256]; // buffer para cada línea
     int cantidad = 0; // contador de instrucciones leídas
-
+    t_instruccion* instruccion = malloc(sizeof(t_instruccion));
+    
     while (fgets(linea, sizeof(linea), archivo) != NULL) {
         // Eliminar salto de línea si está
         linea[strcspn(linea, "\n")] = 0;
-
+        
         // Variables para almacenar tokens temporales
         char* token;
         char* operador  = NULL;
@@ -291,100 +305,38 @@ void procesar_archivo(const char* nombre_archivo, t_list lista_instrucciones) {
         token = strtok(linea, " ");
         if (token!= NULL){
             operador = token;
-
+            
             token = strtok(linea, " ");
             if (token != NULL) {
                 arg1 = token;
-
+                
                 token = strtok(linea, " ");
                 if (token != NULL) {
                     arg2 = token;
                 }
             }
         }
-
-        operador_t cod_op = obtener_codigo_operacion(operador);
-
-        instruccion->operador   = cod_op;
+        
+        
+        instruccion->operador   = operador;
         instruccion->arg1       = arg1;
         instruccion->arg2       = arg2;
-
+        
         list_add(lista_instrucciones, instruccion);
     }
-
+    
     fclose(archivo);
 }
 
-void enviar_configuracion_mmu(int fd_cpu) {
-    int tam_pagina = valores_memoria.tam_pagina;
-    int cant_niveles = valores_memoria.cantidad_niveles;
-    int entradas_por_tabla = valores_memoria.entradas_por_tabla;
-
-    send(fd_cpu, &tam_pagina, sizeof(int), 0);
-    send(fd_cpu, &cant_niveles, sizeof(int), 0);
-    send(fd_cpu, &entradas_por_tabla, sizeof(int), 0);
-}
-/*
-__Parametros por funcion__
-NOOP: ninguno
-
-WRITE:
-    - int direccion_fisica
-    - char* datos
-
-READ:
-    - int direccion_fisica
-    - int tamanio
-
-GOTO:
-    - int valor
-
-IO:
-    - char* dispositivo
-    - int   tiempo
-
-INIT_PROC:
-    - char* archivo_instrucciones
-    - int tamanio
-
-DUMP_MEMORY: ninguno
-
-EXIT: ninguno
-*/
-
-
-void leer_instrucciones(t_proceso proceso) {
-    FILE* pseudocodigo = abrir_archivo(proceso.nombre_archivo);
-    proceso.instrucciones = list_create();
-    procesar_archivo(proceso.nombre_archivo, proceso.instrucciones);    
-}
-
-
-
-t_proceso* inicializar_proceso(int pid. int tamanio, const char* nombre_archivo) {
-    if (validar_tamanio == false) {
-        //TODO: agregar error y break acá
-    }
-    t_proceso* proceso;
-    proceso.pid             = pid;
-    proceso.tamanio         = tamanio; //hacer que la función chequee tamanio, maybe con bitarray_get_max_bit (t_bitarray *)
-    proceso.nombre_archivo   = nombre_archivo;
-    proceso.instrucciones   = leer_instrucciones(proceso);
-
-    asignar_memoria(proceso);
-
-    log_info(logger, “## PID: <%d> - Proceso Creado - Tamaño: <%d>”, pid, tamanio);
-}
 
 void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tabla) {
-    int frames_necesarios = (proceso.tamanio + valores_memoria.tam_pagina - 1) / valores_memoria.tam_pagina
-    for (int i = 0; i < frames_necesarios; i++) {
-        for (int j = 0; j < total_frames; j++) {
+    int marcos_necesarios = (proceso->tamanio + valores_memoria.tam_pagina - 1) / valores_memoria.tam_pagina;
+    for (int i = 0; i < marcos_necesarios; i++) {
+        for (int j = 0; j < valores_memoria.tam_memoria / valores_memoria.tam_pagina; j++) {
             if (bitarray_test_bit(marcos, j) == 0) {
                 asignar_marco(proceso, tabla, j);
                 bitarray_set_bit(marcos, j);
-                //TODO: función que asigna marcos a páginas de la tabla, y agrega las métricas de cada acceso de tabla.
-                // Con qué criterio voy llenando las tablas de páginas y cómo las mantengo a mano? las anoto con mi proceso?
+                
             }
         }
     }
@@ -393,61 +345,84 @@ void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tab
 void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
     for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
         
-        if (tabla.nivel != valores_memoria.cantidad_niveles) {
-            asignar_marco(proceso, tabla.entrada[i], marco);
-        }        
-        
-        if (tabla.nivel == valores_memoria.cantidad_niveles && tabla.entrada[i].marco == NULL){
-            tabla.entrada[i].marco  = marco;
-            tabla.entrada[i].pid    = proceso.pid;
-            list_add(proceso.marcos_ocupados, marco);    
-            memoria_disponible -= valores_memoria.tam_pagina;
-            break;
+        if (tabla->nivel == valores_memoria.cantidad_niveles){
+            entrada_final *entrada = (entrada_final*) tabla->entrada[i];
+            if (entrada->marco == -1) {
+                entrada->marco  = marco;
+                entrada->pid    = proceso->pid;
+                list_add(proceso->marcos_ocupados, (void*)(intptr_t)marco);    
+                cambiar_memoria_disponible(-1);
+                break;
+            }
         }
+        else if (tabla->nivel < valores_memoria.cantidad_niveles) {
+            asignar_marco(proceso, (tabla_paginas*)tabla->entrada[i], marco);
+        }   //  cuando quiera obtener un marco de la lista, debería hacerlo así;
+            //      int marco = (int)(intptr_t)list_get(proceso->marcos_ocupados, index);
     }
+    
     //TODO: implementar error ante que no tenga marcos para asignar?
+
 }
 
-
-//TODO: esta función está acá hasta que sepa cómo medir la cantidad de memoria libre restante de forma efectiva.
-bool validar_tamanio(int tamanio) {
-    return (memoria_disponible >= tamanio);
-}
-
-
-TODO: todas estas funciones
-void suspender_proceso(t_proceso proceso) {
-    escribir_swap(valores_memoria.path_swapfile, );
-    liberar_memoria(proceso);
+void suspender_proceso(t_proceso* proceso) {
+    escribir_swap(proceso);
+    liberar_memoria(proceso, tabla);
 }
 
 void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla){
     for(int i = 0; i < valores_memoria.cantidad_niveles; i++){
-        for(int j = 0; j < valores_memoria.entradas_tabla: j++){
-            
-            if( tabla.entrada[j].nivel  == valores_memoria.cantidad_niveles && 
-                tabla.entrada[j].pid    == proceso.pid) {
-                tabla.entrada[j].marco  = NULL;
-                tabla.entrada[j].pid    = NULL;
-                memoria_disponible += valores_memoria.tam_pagina;
+        for(int j = 0; j < valores_memoria.entradas_por_tabla; j++){
+
+            if( tabla->nivel  == valores_memoria.cantidad_niveles) {
+            entrada_final *entrada = (entrada_final*) tabla->entrada[j];
+                if (entrada->pid == proceso->pid) {
+                    entrada->marco  = -1;
+                    entrada->pid    = -1;
+                    cambiar_memoria_disponible(1);
+                }
             }
-            liberar_memoria(proceso, tabla.entrada[j]);
+            else if (tabla->nivel < valores_memoria.cantidad_niveles) {
+                liberar_memoria(proceso, (tabla_paginas*)tabla->entrada[j]);
+            }   //  si no es la última tabla, sigo buscando en las tablas de páginas
 
         }
     }
-    
 }
 
+int cambiar_memoria_disponible(int modo){
+    if (modo == 1) {
+        if (memoria_disponible + valores_memoria.tam_pagina > valores_memoria.tam_memoria) {
+            perror("No se puede aumentar la memoria disponible más allá del tamaño total de memoria");
+            return -1;
+        }
+        memoria_disponible += valores_memoria.tam_pagina;
+    } else if (modo == -1) {
+        if (memoria_disponible - valores_memoria.tam_pagina < 0) {
+            perror("No hay suficiente memoria disponible");
+            return -1;
+        }
+        memoria_disponible -= valores_memoria.tam_pagina;
+    } 
+    else {
+        perror("Modo inválido. Use 1 para aumentar o -1 para disminuir la memoria disponible.");
+        return -1;
+    }
+    return 0;
+}
+
+
 int escribir_swap(t_proceso* proceso) {
-    while (!list_is_empty(proceso.marcos_ocupados)){
-        int marco_a_desocupar = list_remove(proceso.marcos_ocupados, 0);
-        int puntero = memoria_usuario + marco_a_desocupar * valores_memoria.tam_pagina
-        escribir_marco_swap(valores_memoria.path_swapfile, )
+    while (!list_is_empty(proceso->marcos_ocupados)){
+        int marco_a_desocupar = (int)(intptr_t)list_remove(proceso->marcos_ocupados, 0);
+        const char* base_char = (const char*)base;
+        const char* puntero = base_char + marco_a_desocupar * valores_memoria.tam_pagina;
+        escribir_marco_swap(valores_memoria.path_swapfile, (const void*)puntero, valores_memoria.tam_pagina);
     }
 
 }
 
-int escribir_marco_swap(const char path_swapfile, const void *puntero_memoria, size_ tamanio_escritura) {
+int escribir_marco_swap(const char* path_swapfile, const void *puntero_memoria, size_t tamanio_escritura) {
     FILE *fp = fopen(path_swapfile, "wb");  // Abrir en modo escritura binaria
     if (!fp) {
         perror("Error abriendo el archivo de swap");
@@ -455,7 +430,7 @@ int escribir_marco_swap(const char path_swapfile, const void *puntero_memoria, s
     }
 
     size_t escritos = fwrite(puntero_memoria, 1, tamanio_escritura, fp);
-    if (escritos ! tamanio_escritura) {
+    if (escritos != tamanio_escritura) {
         perror("Error al escribir en el archivo de swap");
         fclose(fp);
         return -1;
@@ -470,59 +445,64 @@ int escribir_marco_swap(const char path_swapfile, const void *puntero_memoria, s
 }
 
 
-/*
-
-void des_suspender_proceso(t_proceso proceso) {
-}
-
-void finalizar_proceso(t_proceso proceso) {
-
-    log_info(logger, “## PID: <%d> - Proceso Destruido - Métricas - 
-    Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>;
-    Lec.Mem.: <%d>; Esc.Mem.: <%d>”, proceso.pid, proceso.metricas.accesos_a_tabla,
-    proceso.metricas.instrucciones_solicitadas, proceso.metricas.bajadas_a_swap,
-    proceso.metricas.subidas_a_memoria, proceso.metricas.lecturas_de_memoria,
-    proceso.metricas.escrituras_de_memoria);
-}
-*/
-int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int[valores_memoria.cantidad_niveles + 1]* direccion_logica) {
+int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccion_logica) {
     for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
-        if (tabla.entrada[i] == direccion_logica[tabla.nivel]){
+        if (tabla->entrada[i] == direccion_logica[tabla->nivel]){
 
-                proceso.metricas.accesos_a_tabla ++;
-                //TODO: incorporar retardo de acceso.
-                
-                if (tabla.nivel == valores_memoria.cantidad_niveles) {
-                    return tabla.entrada[i].marco;
-                }
+            proceso->metricas.accesos_a_tabla ++;
+            //TODO: incorporar retardo de acceso.
 
-                return acceso_tabla_paginas(proceso, tabla.entrada[i], direccion_logica);
-                
+            if (tabla->nivel == valores_memoria.cantidad_niveles) {
+                entrada_final *entrada = (entrada_final*) tabla->entrada[i];
+                return entrada->marco;
             }
+
+            return acceso_tabla_paginas(proceso, tabla->entrada[i], direccion_logica);
+
+        }
     }
 }
 
 char* lectura_memoria(t_proceso* proceso, int direccion_fisica) {
-    proceso.metricas.lecturas_a_memoria++;
-    //implementar lectura
+    proceso->metricas.lecturas_de_memoria++;
+    //TODO: implementar lectura
     // return lectura;
 }
 
 char* escritura_memoria(t_proceso* proceso, int direccion_fisica, char* escritura) {
-    proceso.metricas.escrituras_a_memoria++;
-    //implementar escritura
+    proceso->metricas.escrituras_de_memoria++;
+    //TODO: implementar escritura
     return "OK";
 }
-/*
-void leer_pagina_completa() {
+
+//  FINALIZACION
+    
+void destruir_listas(){
+
+    void liberar_elemento(void* elemento) {
+        free(elemento);
+    };
+    list_destroy_and_destroy_elements(lista_cpu_activas, liberar_elemento);
 }
 
-void actualizar_pagina_completa() {
+    //TODO:  FUNCIONES A DESARROLLAR
+
+void des_suspender_proceso(t_proceso* proceso) {}
+
+void finalizar_proceso(t_proceso* proceso) {
+    
+    log_info(logger, "## PID: <%d> - Proceso Destruido - Métricas - \
+    Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>; \
+    Lec.Mem.: <%d>; Esc.Mem.: <%d>", proceso->pid, proceso->metricas.accesos_a_tabla, \
+    proceso->metricas.instrucciones_solicitadas, proceso->metricas.bajadas_a_swap, \
+    proceso->metricas.subidas_a_memoria, proceso->metricas.lecturas_de_memoria, \
+    proceso->metricas.escrituras_de_memoria);
 }
 
-void memory_dump() {
-}
+ void leer_pagina_completa() {}
 
-void manejar_swap() {
-}
-*/
+ void actualizar_pagina_completa() {}
+
+ void memory_dump() {}
+
+ void manejar_swap() {}

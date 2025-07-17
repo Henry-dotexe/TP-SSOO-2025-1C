@@ -1,31 +1,8 @@
-typedef enum {
-    NOOP,
-    WRITE,
-    READ,
-    GOTO,
-    IO,
-    INIT_PROC,
-    DUMP_MEMORY,
-    EXIT,
-    DESCONOCIDA
-} operador_t;
-
-typedef struct {
-    const char* nombre;
-    operador_t cod_op;
-} OperacionMap;
-
-
-OperacionMap operaciones[] = {
-    {"NOOP", NOOP},
-    {"WRITE", WRITE},
-    {"READ", READ},
-    {"GOTO", GOTO},
-    {"IO", IO},
-    {"INIT_PROC", INIT_PROC},
-    {"DUMP_MEMORY", DUMP_MEMORY},
-    {"EXIT", EXIT},
-};
-
-#define NUM_INSTRUCCIONES (sizeof(operaciones) / sizeof(operaciones[0]))
-
+typedef enum tipo_operacion {
+    SOLICITUD_INSTRUCCION,
+    ACCESO_TABLA_PAGINAS,
+    LECTURA_MEMORIA,
+    ESCRITURA_MEMORIA,
+    MEMORY_DUMP,
+    OPERACION_SWAP
+}tipo_operacion;
