@@ -106,6 +106,12 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     tabla->cantidad_entradas    = cantidad_entradas;
     tabla->entrada             = calloc(cantidad_entradas, sizeof(void*));
 
+    /*
+    TODO: Faltaria un while o un contador?
+    
+    Sin un while solo se crearia la tabla de nivel 1, y no se crearian las tablas de los niveles siguientes. 
+    */  
+    
     if(nivel_actual < cantidad_niveles) {
         for (int i = 0; i < cantidad_entradas; i++){
             tabla->entrada[i] = crear_tabla_paginacion(nivel_actual + 1);
@@ -312,9 +318,11 @@ void procesar_archivo(const char* nombre_archivo, t_list lista_instrucciones) {
 void enviar_configuracion_mmu(int fd_cpu) {
     int tam_pagina = valores_memoria.tam_pagina;
     int cant_niveles = valores_memoria.cantidad_niveles;
+    int entradas_por_tabla = valores_memoria.entradas_por_tabla;
 
     send(fd_cpu, &tam_pagina, sizeof(int), 0);
     send(fd_cpu, &cant_niveles, sizeof(int), 0);
+    send(fd_cpu, &entradas_por_tabla, sizeof(int), 0);
 }
 /*
 __Parametros por funcion__

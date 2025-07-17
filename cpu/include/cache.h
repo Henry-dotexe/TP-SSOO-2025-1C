@@ -20,8 +20,8 @@ void tabla_cache_destroy(t_cache_entrada* tabla_cache);
 
 bool cache_habilitada();
 
-bool cache_entrada_hit(t_cache_entrada* tabla_cache, int numero_pagina)
+bool cache_entrada_hit(t_cache_entrada* tabla_cache, int numero_pagina);
 
-t_cache_entrada* cache_entrada_econtrar_por_numero_pagina(t_cache_entrada* tabla_cache, int numero_pagina)
+t_cache_entrada* cache_entrada_econtrar_por_numero_pagina(t_cache_entrada* tabla_cache, int numero_pagina);
 
 #endif

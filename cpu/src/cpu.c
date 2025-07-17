@@ -47,14 +47,14 @@ int main(int argc, char* argv[]) {
     fd_kernel_interrupt = crear_conexion(valores_cpu.ip_kernel, valores_cpu.puerto_kernel_interrupt, logger, "KERNEL");
     handshake(fd_kernel_interrupt, identificador, logger);
     
-    // PID Y PC ESTAN DEFINIDAS GLOBALMENTE
+    /* PID Y PC ESTAN DEFINIDAS GLOBALMENTE */
 
     int cantidad_niveles; //placeholder
     int tamanio_pagina; //placeholder
+    int entradas_por_tabla; //placeholder
     recv(fd_memoria, &tamanio_pagina, sizeof(int), MSG_WAITALL);
     recv(fd_memoria, &cantidad_niveles, sizeof(int), MSG_WAITALL);
-
-    int mmu[cantidad_niveles + 1];
+    recv(fd_memoria, &entradas_por_tabla, sizeof(int), MSG_WAITALL);
 
     // CICLO DE INSTRUCCION - INICIO
     while(1) {
@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
             } else {
                 log_info(logger, "## PID: %d - Ejecutando: READ - %d, %d", PID, instruccion->arg1, instruccion->arg2);
             }
-            execute_ReadOrWrite(instruccion, tamanio_pagina, cantidad_niveles, tabla_cache, tabla_tlb);
+            execute_ReadOrWrite(instruccion, tamanio_pagina, cantidad_niveles, entradas_por_tabla, tabla_cache, tabla_tlb);
         }
         execute(instruccion);
         // EXECUTE - FIN
@@ -315,15 +315,15 @@ int consultar_tlb(int nro_pagina) {
 }
 
 consultar_tablas_paginacion(int fd_memoria, int nro_pagina) {
-    int entrada_actual = 0;
+    int marco;
 
     for (int nivel = 1; nivel <= cantidad_niveles; nivel++) {
         int entrada_nivel = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
         send(fd_memoria, &entrada_nivel, sizeof(int), 0);
-        recv(fd_memoria, &entrada_actual, sizeof(int), MSG_WAITALL);
     }
+    recv(fd_memoria, &marco, sizeof(int), MSG_WAITALL);
 
-    return entrada_actual;
+    return marco;
 }
 
 void agregar_a_tlb(int nro_pagina, int marco) {
@@ -374,11 +374,11 @@ int recorrer_mmu(int direccion_logica) {
 
 
 
-int find_entrada(int numero_pagina, t_entrada_cache* tabla_cache) {
+int find_entrada(int numero_pagina, t_cache_entrada* tabla_cache) {
     int pos = -1;
 
     for(int i = 0; i < valores_cpu.entradas_cache; i++) {
-        t_entrada_cache entrada_cache = tabla_cache[i];
+        t_cache_entrada entrada_cache = tabla_cache[i];
         if(entrada_cache.pagina == numero_pagina) {
             pos = i;
             log_info(logger, "PID: %d - Cache Hit - Pagina: %d", PID, numero_pagina);
@@ -387,15 +387,15 @@ int find_entrada(int numero_pagina, t_entrada_cache* tabla_cache) {
     return pos;
 }
 
-t_entrada_cache* get_entrada(int numero_pagina, t_entrada_cache* tabla_cache) {
+t_cache_entrada* get_entrada(int numero_pagina, t_cache_entrada* tabla_cache) {
     int pos = find_entrada(numero_pagina, tabla_cache);
     return &tabla_cache[pos];
 }
 
-int entrada_desocupada(t_entrada_cache* tabla_cache) {
+int entrada_desocupada(t_cache_entrada* tabla_cache) {
     int pos = -1;
     for( int i = 0; i < valores_cpu.entradas_cache; i++ ) {
-        t_entrada_cache entrada_cache = tabla_cache[i];
+        t_cache_entrada entrada_cache = tabla_cache[i];
         if( !entrada_cache.ocupada ) {
             pos = i;
         }
@@ -403,9 +403,9 @@ int entrada_desocupada(t_entrada_cache* tabla_cache) {
     return pos;
 }
 
-bool cache_llena(t_entrada_cache* tabla_cache) { return entrada_desocupada(tabla_cache) > 0; }
+bool cache_llena(t_cache_entrada* tabla_cache) { return entrada_desocupada(tabla_cache) > 0; }
 
-int entrada_apuntada(t_entrada_cache* tabla_cache) {
+int entrada_apuntada(t_cache_entrada* tabla_cache) {
     int pos = 0;
     while(!tabla_cache[pos].ptr) {
         pos++;
@@ -413,7 +413,7 @@ int entrada_apuntada(t_entrada_cache* tabla_cache) {
     return pos;
 }
 
-int paso_uno(t_entrada_cache* tabla_cache) {
+int paso_uno(t_cache_entrada* tabla_cache) {
     int pos_retorno = -1;
 
     int pos_apuntada = entrada_apuntada(tabla_cache);
@@ -439,7 +439,7 @@ int paso_uno(t_entrada_cache* tabla_cache) {
     return pos_retorno;
 }
 
-int paso_dos(t_entrada_cache* tabla_cache) {
+int paso_dos(t_cache_entrada* tabla_cache) {
     int pos_retorno = -1;
 
     int pos_apuntada = entrada_apuntada(tabla_cache);
@@ -467,7 +467,7 @@ int paso_dos(t_entrada_cache* tabla_cache) {
     return pos_retorno;
 }
 
-int entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
+int entrada_a_reemplazar(t_cache_entrada* tabla_cache) {
     int pos_retorno;
     if( strcmp(valores_cpu.reemplazo_cache, "CLOCK") == 0 ) { // Algoritmo de reemplazo CLOCK
         int pos_apuntada = entrada_apuntada(tabla_cache);
@@ -492,7 +492,7 @@ int entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
     return pos_retorno;
 }
 
-int find_entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
+int find_entrada_a_reemplazar(t_cache_entrada* tabla_cache) {
     int pos = -1;
     if( cache_llena(tabla_cache) ) {
         pos = entrada_a_reemplazar(tabla_cache);
@@ -507,7 +507,7 @@ int find_entrada_a_reemplazar(t_entrada_cache* tabla_cache) {
 
 void actualizar_entrada_en_memoria(int numero_pagina); //log_info(logger, "PID: %d - Memory Update - Página: %d - Frame: <FRAME_EN_MEMORIA_PRINCIPAL>", PID, numero_pagina);
 
-void reemplazar_entrada(int pos, int numero_pagina, t_entrada_cache* tabla_cache) {
+void reemplazar_entrada(int pos, int numero_pagina, t_cache_entrada* tabla_cache) {
     if( tabla_cache[pos].modificada ) {
         actualizar_entrada_en_memoria(numero_pagina); // TODO
     }
@@ -526,7 +526,7 @@ void reemplazar_entrada(int pos, int numero_pagina, t_entrada_cache* tabla_cache
 }
 
 /*
-int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, t_entrada_cache* tabla_cache) {
+int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, t_cache_entrada* tabla_cache) {
     int direccion_logica = *(int*) instruccion->arg1;
     int numero_pagina  = floor(direccion_logica / tamanio_pagina);
     int desplazamiento = direccion_logica % tamanio_pagina;
@@ -599,10 +599,8 @@ int calcular_desplazamiento(t_instruccion* instruccion, int tamanio_pagina) {
     return direccion_logica % tamanio_pagina;
 }
 
-int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, t_cache_entrada* tabla_cache, t_tlb_entrada* tabla_tlb) {
-
+int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, int entradas_por_tabla, t_cache_entrada* tabla_cache, t_tlb_entrada* tabla_tlb) {
     int numero_pagina = calcular_numero_pagina(instruccion, tamanio_pagina);
-    int desplazamiento = calcular_desplazamiento(instruccion, tamanio_pagina);
 
     if (cache_entrada_hit(tabla_cache, numero_pagina)) {
         log_info(logger, "PID: %d - Cache Hit - Pagina: %d", PID, numero_pagina);
@@ -624,26 +622,57 @@ int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cant
             break;
         }
     } else {
-        if (tlb_entrada_hit(tabla_tlb, numero_pagina)) {
-             
-            /* traducir direccion logica a fisica usando el marco de la tlb */
-            int marco = consultar_tlb(numero_pagina);
-            int direccion_fisica = marco * tamanio_pagina + desplazamiento;
-            
-        }
-        
-        if (tlb_habilitada()) { // Si llegó acá hubo TLB MISS
-            /*tlb_entrada_add(tabla_cache)*/
-        }
-        if (cache_habilitada()) { // Si llegó acá hubo CACHE MISS
-            // int pos = cache_entrada_pos_a_reemplazar(tabla_cache);
-            // cache_entrada_reemplazar(tabla_cache, pos);
-        } else {
+        int desplazamiento = calcular_desplazamiento(instruccion, tamanio_pagina);
+        int direccion_fisica;
 
+        if (tlb_entrada_hit(tabla_tlb, numero_pagina)) {
+            log_info(logger, "PID: %d - TLB HIT - Pagina: %d", PID, numero_pagina);
+            t_tlb_entrada* tlb_entrada = tlb_entrada_econtrar_por_numero_pagina(tabla_tlb, numero_pagina);
+            if (valores_cpu.reemplazo_tlb == "LRU") {
+                temporal_destroy(tlb_entrada->condicion_reemplazo);
+                tlb_entrada->condicion_reemplazo = temporal_create();
+            }
+
+            /* traducir direccion logica a fisica usando el marco de la tlb */
+            direccion_fisica = tlb_entrada->marco * tamanio_pagina + desplazamiento;
+
+        } else {
+            /* Si llegó acá hay que obtener el marco consultandolo a Memoria */
+            int marco = consultar_marco_a_memoria(numero_pagina, cantidad_niveles, entradas_por_tabla);
+            direccion_fisica = marco * tamanio_pagina + desplazamiento;
+
+            if (tlb_habilitada()) { // Si llegó acá hubo TLB MISS
+                log_info(logger, "PID: %d - TLB MISS - Pagina: %d", PID, numero_pagina);
+                int pos = tlb_entrada_pos_a_reemplazar(tabla_tlb);
+                // t_tlb_entrada* tlb_entrada = crear
+                // tlb_entrada_reemplazar(tabla_tlb, tlb_entrada, pos);
+            }
+        }
+
+        if (cache_habilitada()) { // Si llegó acá hubo CACHE MISS
+            log_info(logger, "PID: %d - Cache Miss - Pagina: %d", PID, numero_pagina);
+            // int pos = cache_entrada_pos_a_reemplazar(tabla_cache);
+            // t_cache_entrada* cache_entrada = crear
+            // cache_entrada_reemplazar(tabla_cache, cache_entrada, pos);
+        } else {
             /* actualizar_memoria */
+
         }
     }
 }
+
+int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas_por_tabla) {
+    int marco;
+
+    for (int nivel = 1; nivel <= cantidad_niveles; nivel++) {
+        int entrada_nivel = floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
+        send(fd_memoria, &entrada_nivel, sizeof(int), 0);
+    }
+    recv(fd_memoria, &marco, sizeof(int), MSG_WAITALL);
+
+    return marco;
+}
+
 
 /*
 int traducir_direccion_logica(numero_pagina, desplazamiento, tamanio_pagina, cantidad_niveles){
@@ -665,7 +694,7 @@ int traducir_direccion_logica(numero_pagina, desplazamiento, tamanio_pagina, can
 
 */
 
-void consultar_tlb(int nro_pagina) {
+int consultar_tlb(int nro_pagina) {
     for (int i = 0; i < valores_cpu.entradas_tlb; i++) {
         if (tlb[i].pagina == nro_pagina) {
             //if (strcmp(valores_cpu.reemplazo_tlb, "LRU") == 0) Realizar algoritmo de reemplazos

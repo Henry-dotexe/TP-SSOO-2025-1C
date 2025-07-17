@@ -5,6 +5,8 @@
         "kernel.h": "c",
         "declaraciones.h": "c",
         "init.h": "c",
-        "temporal.h": "c"
+        "temporal.h": "c",
+        "config.h": "c",
+        "semaphore.h": "c"
     }
 }

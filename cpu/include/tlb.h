@@ -1,6 +1,7 @@
 #ifndef TLB_H_
 #define TLB_H_
 
+#include<commons/temporal.h>
 #include "cpu.h"
 
 typedef struct {
@@ -16,5 +17,7 @@ void tabla_tlb_destroy(t_tlb_entrada* tabla_tlb);
 bool tlb_entrada_hit(t_tlb_entrada* tabla_tlb, int numero_pagina);
 
 bool tlb_habilitada();
+
+int tlb_entrada_pos_a_reemplazar(t_tlb_entrada* tabla_tlb);
 
 #endif
