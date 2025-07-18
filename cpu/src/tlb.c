@@ -77,16 +77,58 @@ int tlb_entrada_reemplazo_desocupada(t_tlb_entrada* tabla_tlb) {
     return -1; // No debería llegar aquí si se llama a esta función correctamente
 }
 
-// TODO: revisar como hacer para que la seleccion de la entrada mas antigua funcione,
-// contando los milisegundos que corren durante la funcion
+// TODO: revisar si el tiempo de ejecución genera envejecimiento ficticio (tiempo de ejecicion insignificante)
 int tlb_entrada_reemplazo_algoritmo(t_tlb_entrada* tabla_tlb) {
+    int pos = -1;
     int64_t max = -1;
-
     for (int i = 0; i < valores_cpu.entradas_tlb; i++) {
         int64_t tiempo = temporal_gettime(tabla_tlb[i].condicion_reemplazo);
         if (max < tiempo) {
+            pos = i;
             max = tiempo;
         }
     }
-    return -1;
+    return pos;
 }
+
+// Si el tiempo de ejecicion es significante probar con esta funcion
+/*
+int tlb_entrada_reemplazo_algoritmo(t_tlb_entrada* tabla_tlb) {
+    struct timespec tiempo_actual;
+    clock_gettime(CLOCK_MONOTONIC_RAW, &tiempo_actual);  // ← este es el "now" fijo
+
+    int pos = -1;
+    int64_t max = -1;
+
+    for (int i = 0; i < valores_cpu.entradas_tlb; i++) {
+        t_temporal* temporal = tabla_tlb[i].condicion_reemplazo;
+
+        int64_t tiempo;
+        if (temporal->status == TEMPORAL_STATUS_STOPPED) {
+            tiempo = temporal->elapsed_ms;
+        } else {
+            tiempo = (tiempo_actual.tv_sec - temporal->current.tv_sec) * 1000
+                   + (tiempo_actual.tv_nsec - temporal->current.tv_nsec) / 1000000
+                   + temporal->elapsed_ms;
+        }
+
+        if (tiempo > max) {
+            max = tiempo;
+            pos = i;
+        }
+    }
+
+    return pos;
+}
+*/
+
+void tlb_entrada_reemplazar(t_tlb_entrada* tabla_tlb, int pagina, int marco, int pos) {
+    if (tabla_tlb[pos].condicion_reemplazo != NULL) {
+        temporal_destroy(tabla_tlb[pos].condicion_reemplazo);
+    }
+
+    tabla_tlb[pos].pagina              = pagina;
+    tabla_tlb[pos].marco               = marco;
+    tabla_tlb[pos].condicion_reemplazo = temporal_create();
+}
+

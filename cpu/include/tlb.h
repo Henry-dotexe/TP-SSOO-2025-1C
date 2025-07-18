@@ -20,4 +20,10 @@ bool tlb_habilitada();
 
 int tlb_entrada_pos_a_reemplazar(t_tlb_entrada* tabla_tlb);
 
+int tlb_entrada_reemplazo_desocupada(t_tlb_entrada* tabla_tlb);
+
+int tlb_entrada_reemplazo_algoritmo(t_tlb_entrada* tabla_tlb);
+
+void tlb_entrada_reemplazar(t_tlb_entrada* tabla_tlb, int pagina, int marco, int pos);
+
 #endif
