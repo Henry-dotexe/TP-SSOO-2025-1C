@@ -6,8 +6,8 @@
 /*Funciones principales para operar los planificadores y usar el resto de funciones*/
 
 void planificador_corto_plazo(); 
-void iniciar_procesos(); //Crea los procesos en NEW y los inicializa a READY
-void terminar_procesos(); //Finaliza los procesos segun lo solicitado por CPU
+void iniciar_procesos(); //Obtiene nuevos procesos de cola NEW y pasa los inicializa a READY
+void terminar_procesos(); //Finaliza los procesos consumiendo la cola EXIT
 void crear_hilos_planificador_largo_plazo();
 void crear_hilo_planificador_corto_plazo();
 
@@ -33,11 +33,13 @@ void bloquear_proceso(t_PCB* pcb);
 void desbloquear_proceso(int pid); 
 
 /* Finalizacion de procesos */
+void eliminar_proceso(int pid); //Elimina el proceso de lista_PCB
+void encolar_proceso_terminado(t_PCB* pcb); //Encola el proceso en la cola EXIT
 void avisar_finalizacion_proceso(int pid);
 
 /*Algoritmos planificadores*/
 t_PCB* planificar_fifo_largo();
-void planificar_pmcp_largo(); //Pendiente desarrollar
+t_PCB* planificar_pmcp_largo(); //Pendiente desarrollar
 
 //------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
 
@@ -57,6 +59,5 @@ cpu_conexion_t* buscar_cpu_libre();
 
 extern t_PCB* proceso_a_ejecutar; //Proceso proximo a ejecutar
 extern t_PCB* proceso_ejecutando; //Proceso actualmente en ejecucion en CPU
-
 
 #endif /* PLANIFICADORES_H_ */

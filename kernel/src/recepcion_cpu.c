@@ -23,37 +23,37 @@ static void atender_CPU(void* arg){
         
         switch (cod_op) { 
 
-            case INIT_PROC: //TODO Desarrollar syscall
+            case INIT_PROC:
                 char* path = *(char*)list_get(lista_parametros, 1);
                 int size_proceso = *(int*)list_get(lista_parametros, 2);
                 crear_proceso_en_NEW(path, size_proceso); //Se crea el PCB y se encola en NEW
-                //Mandar a READY
+                //TODO Duda: Se hace dispatch a la misma CPU? En CPU el proceso simplemente puede seguir ejecutando y esto se hace en diferido sin necesidad de volver a hacer dispatch
                 break;
 
-            case EXIT: //TODO Terminar syscall
-                //...
-                
+            case EXIT:
+                encolar_proceso_terminado(proceso_recibido); //Encola el proceso en la cola de EXIT
                 avisar_finalizacion_proceso(proceso_recibido->pid); //Aviso a memoria que el proceso finalizo
-                //Finalizar proceso
                 log_debug(logger, "Se finaliza el proceso con PID %d", proceso_recibido->pid);
-
+                //Se espera siguiente syscall del CPU
                 break;
 
-            case DUMP_MEMORY: //TODO Terminar syscall
+            case DUMP_MEMORY:
                 int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 int respuesta_dump = 0;
-                //Bloquear proceso
-                //Pedir dump a memoria
+                bloquear_proceso(proceso_recibido);
+                //TODO Pedir dump a memoria
                 //Esperar confirmacion de dump
                 if(respuesta_dump){
-                    //Mandar a Ready
+                    desbloquear_proceso(proceso_recibido); //Desbloqueo el proceso y lo mando a READY
                 }else{
-                    //Finalizar proceso
+                    encolar_proceso_terminado(proceso_recibido);
+                    avisar_finalizacion_proceso(proceso_recibido->pid);
+                    log_debug(logger, "Se finaliza el proceso <%d> por error de dump", proceso_recibido->pid);
                 }
-
+                //Se espera siguiente syscall del CPU
                 break;
 
-            case IO: 
+            case IO: //TODO Terminar
                 int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 char* nombre_dispositivo = *(char*)list_get(lista_parametros, 2);
                 int tiempo_IO = *(int*)list_get(lista_parametros, 3);
@@ -61,7 +61,9 @@ static void atender_CPU(void* arg){
                 io_conexion_t* dispositivo_io = existe_dispositivo_IO(nombre_dispositivo); //Consultar existencia de IO
                 if(dispositivo_io == NULL) {
                     log_error(logger, "El dispositivo IO %s no existe", nombre_dispositivo);
-                    //TODO Finalizar proceso
+                    encolar_proceso_terminado(proceso_recibido);
+                    avisar_finalizacion_proceso(proceso_recibido->pid);
+                    log_debug(logger, "Se finaliza el proceso <%d> por error de dump", proceso_recibido->pid);
                 }else{
                     log_debug(logger, "El dispositivo IO %s existe", nombre_dispositivo);
                     
@@ -87,7 +89,9 @@ static void atender_CPU(void* arg){
                         bloquear_proceso(proceso_recibido); //Bloqueo el proceso en la cola de bloqueados
                         log_debug(logger, "Se agrega el PID %d a la cola de espera del dispositivo IO %s", pid_recibido, nombre_dispositivo);
                     }
-                    //TODO Actualizar contexto en PCB con PC cuando el proceso termina de usar el IO y pasa a READY
+                    proceso_recibido->program_counter = program_counter; //Actualizo contexto
+                    log_info(logger, "## (<%d>) finalizó IO y pasa a READY", proceso_recibido->pid, nombre_dispositivo);
+                    encolar_proceso_en_ready(proceso_recibido);
                 }
 
                 break;

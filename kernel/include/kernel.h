@@ -111,7 +111,8 @@ extern t_list* lista_cpu_activas; //Lista de instancias de CPU activas
 extern t_list* lista_io_activas; //Lista de instancias de IO activas
 extern t_list* lista_PCB; //Lista de procesos activos. Aqui van todos los procesos cuando se inicializan y sirve como registro global de procesos.
 extern t_list* cola_NEW; //Cola de NEW para PCBs
-extern t_list* cola_READY; //Cola de READY para PCBs. Implementado como lista para poder manipular procesos de la cola usando funciones de listas.  
+extern t_list* cola_READY; //Cola de READY para PCBs. Implementado como lista para poder manipular procesos de la cola usando funciones de listas.
+extern t_list* cola_EXIT; //Cola de EXIT para PCBs. Usada por hilo terminar_proceso.
 extern t_list* cola_BLOCKED; //Cola de procesos bloqueados. Sin orden especifico. Se maneja con bloquear_hilo() y desbloquear_hilo().
 extern t_list* cola_SUSPENDED_BLOCKED;
 extern t_list* cola_SUSPENDED_READY;
@@ -135,9 +136,11 @@ extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria
 
 extern pthread_mutex_t mutex_proceso_ejecutando;
 extern pthread_mutex_t mutex_proceso_a_ejecutar;
+extern pthread_mutex_t mutex_proceso_terminado;
 extern pthread_mutex_t mutex_cola_NEW;
 extern pthread_mutex_t mutex_cola_READY;
 extern pthread_mutex_t mutex_cola_BLOCKED;
 extern pthread_mutex_t mutex_lista_PCB;
+
 
 #endif /* KERNEL_H_ */

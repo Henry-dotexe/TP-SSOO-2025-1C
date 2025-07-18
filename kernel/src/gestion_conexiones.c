@@ -60,12 +60,9 @@ void* aceptar_dispatch(void* _) {
 
     while (1) {
         fd_client_cpu_dispatch = esperar_cliente(fd_server_cpu_dispatch,logger,"CPU - DISPATCH");
-        //TODO Duda: se recibe handshake por cada CPU? O se crea logica para reconocimiento mediante la recepcion del id de CPU?
         
-        //Recibo el id de CPU para identificarla
-        int id_cpu;
-        recv(fd_client_cpu_dispatch, &id_cpu, sizeof(int), MSG_WAITALL);
-
+        int id_cpu = recibir_handshake(fd_client_cpu_dispatch, logger);//Recibo el id de CPU para identificarla
+        
         //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
         cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
         cpu->socket_dispatch = fd_client_cpu_dispatch;
@@ -78,10 +75,7 @@ void* aceptar_interrupt(void* _) {
 
     while (1) {
         fd_client_cpu_interrupt = esperar_cliente(fd_server_cpu_interrupt,logger,"CPU - INTERRUPT");
-
-        //Recibo el id de CPU para identificarla
-        int id_cpu;
-        recv(fd_client_cpu_interrupt, &id_cpu, sizeof(int), MSG_WAITALL);
+        int id_cpu = recibir_handshake(fd_client_cpu_dispatch, logger); //Recibo el id de CPU para identificarla
 
         //Chequeo si la CPU ya existe. Si no existe, la creo y asigno el socket.
         cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);

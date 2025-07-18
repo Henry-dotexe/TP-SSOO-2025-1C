@@ -58,7 +58,8 @@ void bloquear_proceso(t_PCB* pcb){
     list_add(cola_BLOCKED, pcb); //Agrego el PCB a la cola de bloqueados
     pthread_mutex_unlock(&mutex_cola_BLOCKED);
     //Inicio timer de bloqueo
-    log_debug(logger, "## (<%d>) - Bloqueado por IO: <DISPOSITIVO_IO>", pcb->pid);
+    log_info(logger, "## (<%d>) - Bloqueado por IO: <DISPOSITIVO_IO>", pcb->pid);
+    log_info(logger, "## (<%d>) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
 
     log_debug(logger, "Se agrega el PID %d a la cola de bloqueados", pcb->pid);
 } 
@@ -130,17 +131,7 @@ void crear_hilo_planificador_corto_plazo(){
     pthread_detach(hilo_planificador_corto_plazo); //Se separa el hilo para que no se quede esperando
     log_debug(logger, "Hilo de planificador corto plazo creado");
 }
-void encolar_proceso_en_ready(t_PCB* pcb) {
-    //Encola un proceso en READY
-    char* estado_actual = nombre_estado_proceso(pcb); 
-    log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_actual, "READY");
-    pcb->estado = READY;
-    pthread_mutex_lock(&mutex_cola_READY); 
-    list_add(cola_READY, pcb); //Agrego el PCB a la cola READY
-    pthread_mutex_unlock(&mutex_cola_READY); //Desbloqueo el mutex
-    sem_post(&sem_proceso_en_READY); //Señal para indicar que hay un proceso en READY
-    log_debug(logger, "Se agrega el PID %d a la cola READY", pcb->pid);
-}
+
 
 const char* nombre_estado_proceso(t_PCB* pcb) {
     //Devuelve el nombre del estado del proceso
