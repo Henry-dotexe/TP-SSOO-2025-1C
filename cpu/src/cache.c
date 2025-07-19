@@ -20,10 +20,19 @@ t_cache_entrada* tabla_cache_inicializar() {
     return tabla_cache;
 }
 
-void tabla_cache_destroy(t_cache_entrada* tabla_cache) {
+
+void tabla_cache_destroy(t_cache_entrada* tabla_cache, int cantidad_niveles, int entradas_por_tabla, int tamanio_pagina) {
     if (tabla_cache != NULL) {
+        for (int i = 0; i < valores_cpu.entradas_cache; i++) {
+            if (tabla_cache[i].bit_mod) {
+                int marco = obtener_marco(&tabla_cache[i], tabla_cache[i].pagina, cantidad_niveles, entradas_por_tabla);
+                int direccion_fisica = mmu(marco, tamanio_pagina, 0);
+                actualizar_cache_entrada_en_memoria(&tabla_cache[i], direccion_fisica);
+                log_info("PID: %d - Memory Update - Página: %d - Frame: %d", PID, tabla_cache[i].pagina, marco);
+            }
+        }
         free(tabla_cache);
-    }
+    } 
 }
 
 /*

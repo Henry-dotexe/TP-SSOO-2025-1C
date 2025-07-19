@@ -14,9 +14,13 @@ t_tlb_entrada* inicializar_tabla_tlb();
 
 void tabla_tlb_destroy(t_tlb_entrada* tabla_tlb);
 
-bool tlb_entrada_hit(t_tlb_entrada* tabla_tlb, int numero_pagina);
+bool tabla_tlb_llena(t_tlb_entrada* tabla_tlb);
 
 bool tlb_habilitada();
+
+bool tlb_entrada_hit(t_tlb_entrada* tabla_tlb, int numero_pagina);
+
+t_tlb_entrada* tlb_entrada_econtrar_por_numero_pagina(t_tlb_entrada* tabla_tlb, int numero_pagina);
 
 int tlb_entrada_pos_a_reemplazar(t_tlb_entrada* tabla_tlb);
 

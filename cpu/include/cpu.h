@@ -3,46 +3,7 @@
 
 #include "../../utils/include/init.h"
 #include "../../utils/include/cliente.h"
-//#include "recepcion.h"
 #include "declaraciones.h"
-
-void cargar_configuracion(char* path);
-
-// CICLO DE INSTRUCCION - INICIO
-t_list* fetch();
-
-t_instruccion* decode(t_list* paquete_instruccion);
-
-void execute_WriteOrRead(t_instruccion* instruccion, int* PC, int direccion_fisica);
-
-void execute(t_instruccion* instruccion);
-
-bool check_interrupt();
-// CICLO DE INSTRUCCION - FIN
-
-void syscall(t_instruccion* instruccion);
-
-int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina);
-
-void enviar_contexto_a_kernel(int PID, int PC);
-
-/* 
-BORRAR DESDE ACA
-
-// MMU - INICIO
-void recibir_config_memoria(int fd_memoria);
-int traducir_direccion_logica(int direccion_logica, int fd_memoria);
-
-entrada_tlb* tlb;
-int entradas_tlb;
-char* algoritmo_tlb;
-entrada_cache* cache;
-int entradas_cache;
-char* algoritmo_cache;
-// MMU - FIN
-
-BORRAR HASTA ACA
-*/
 
 typedef struct { // Archivo de configuracion del cpu
     char* ip_memoria;
@@ -77,5 +38,30 @@ int fd_kernel_dispatch;
 int fd_kernel_interrupt;
 int fd_memoria;
 
+void cargar_configuracion(char* path);
+
+t_list* fetch();
+
+t_instruccion* decode(t_list* paquete_instruccion);
+
+void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, int entradas_por_tabla, t_cache_entrada* tabla_cache, t_tlb_entrada* tabla_tlb);
+
+void execute(t_instruccion* instruccion);
+
+bool check_interrupt();
+
+void enviar_contexto_a_kernel(int PID, int PC);
+
+void syscall(t_instruccion* instruccion);
+
+int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina);
+
+int calcular_desplazamiento(t_instruccion* instruccion, int tamanio_pagina);
+
+int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas_por_tabla);
+
+int obtener_marco(t_tlb_entrada* tabla_tlb, int numero_pagina, int cantidad_niveles, int entradas_por_tabla);
+
+int mmu(int marco, int tamanio_pagina, int desplazamiento);
 
 #endif 

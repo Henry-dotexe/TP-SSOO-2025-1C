@@ -1,17 +1,16 @@
 #include "../include/cpu.h"
-#include "../include/mmu.h"
 #include "../include/declaraciones.h"
 #include "../include/cache.h"
 #include "../include/tlb.h"
 
-int main(int argc, char* argv[]) {
-
     /*
     TODO: 
     - Revisar las comunicaciones con los otros extremos (modulos)
+    - Revisar los argumentos de las instrucciones que sean char* que memoria los envie con '\0' al final
     */
-    
-    //----------------------------------- INICIO ----------------------------------------//
+
+int main(int argc, char* argv[]) {
+    /*----------------------------------- INICIO ----------------------------------------*/
     int identificador = atoi(argv[1]);
     cargar_configuracion("../cpu.config");
 
@@ -24,7 +23,7 @@ int main(int argc, char* argv[]) {
     t_tlb_entrada*   tabla_tlb   = tabla_tlb_inicializar();
     t_cache_entrada* tabla_cache = tabla_cache_inicializar();
 
-    //----------------------------------- CONEXIONES -----------------------------------//
+    /*----------------------------------- CONEXIONES -----------------------------------*/
     // CPU como cliente
     fd_memoria = crear_conexion(valores_cpu.ip_memoria, valores_cpu.puerto_memoria, logger, "MEMORIA");
     handshake(fd_memoria, identificador, logger);
@@ -44,7 +43,7 @@ int main(int argc, char* argv[]) {
     recv(fd_memoria, &cantidad_niveles, sizeof(int), MSG_WAITALL);
     recv(fd_memoria, &entradas_por_tabla, sizeof(int), MSG_WAITALL);
 
-    // CICLO DE INSTRUCCION - INICIO
+    /* CICLO DE INSTRUCCION - INICIO */
     while(1) {
         // CHECK INTERRUPT - INICIO
         if (check_interrupt()) {
@@ -83,10 +82,12 @@ int main(int argc, char* argv[]) {
 
         list_destroy_and_destroy_elements(lista_instruccion, free);
     }
-    // CICLO DE INSTRUCCION - FIN
-
+    /* CICLO DE INSTRUCCION - FIN */
 
     /* Fin de programa */
+    tabla_cache_destroy(tabla_cache, cantidad_niveles, entradas_por_tabla, tamanio_pagina);
+    tabla_tlb_destroy(tabla_tlb);
+
     int conexiones[] = {fd_memoria, fd_kernel_dispatch, fd_kernel_interrupt, -1}; //-1 es valor de corte
 	terminar_programa(conexiones, logger, config);
 
@@ -96,7 +97,8 @@ int main(int argc, char* argv[]) {
 /// ------------------------------------------------ FIN DEL MAIN -------------------------------------------------- ///
 /// ---------------------------------------------------------------------------------------------------------------- ///
 
-/// ----- Cargar configuracion ------ ///
+
+/* ----- Cargar configuracion ------ */
 void cargar_configuracion(char* path) { 
     config = config_create(path); //Leo el archivo de configuracion
 
@@ -118,7 +120,7 @@ void cargar_configuracion(char* path) {
     valores_cpu.log_level               = config_get_string_value(config,"LOG_LEVEL");
 }
 
-// CICLO DE INSTRUCCION - INICIO
+/* CICLO DE INSTRUCCION - INICIO */
 
 // FETCH: pide la instrucción a MEMORIA usando el PC
 t_list* fetch() {
@@ -194,35 +196,65 @@ t_instruccion* decode(t_list* lista_instruccion) {
     return instruccion;
 }
 
-// EXECUTE: realiza la acción correspondiente a la instrucción
-int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, int entradas_por_tabla, t_cache_entrada* tabla_cache, t_tlb_entrada* tabla_tlb) {
-    int numero_pagina = calcular_numero_pagina(instruccion, tamanio_pagina);
+char* obtener_contenido_a_escribir(char* contenido_viejo , char* contenido_nuevo, int desplazamiento) {
+    char contenido_a_escribir[65];
+    strncpy(contenido_a_escribir, contenido_viejo, sizeof(contenido_a_escribir));
+    int i = 0;
 
+    for (desplazamiento; desplazamiento < 64; desplazamiento++) {
+        if (i < strlen(contenido_nuevo)) {
+            contenido_a_escribir[desplazamiento] = contenido_nuevo[i];
+            i++;
+        } else {
+            contenido_a_escribir[desplazamiento] = '\0';
+        }
+    }
+    contenido_a_escribir[64] = '\0';
+
+    return contenido_a_escribir;
+}
+
+char* obtener_contenido_a_leer(char* contenido, int tamanio, int desplazamiento) {
+    char contenido_a_leer[65];
+    for (int i = 0; i < 64; i++) {
+        if (i < tamanio) {
+            contenido_a_leer[i] = contenido[desplazamiento + i];
+        } else {
+            contenido_a_leer[i] = '\0';
+        }
+    }
+    contenido_a_leer[64] = '\0';
+    return contenido_a_leer;
+}
+
+// EXECUTE: realiza la acción correspondiente a la instrucción
+void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, int entradas_por_tabla, t_cache_entrada* tabla_cache, t_tlb_entrada* tabla_tlb) {
+    int numero_pagina = calcular_numero_pagina(instruccion, tamanio_pagina);
+    int desplazamiento = calcular_desplazamiento(instruccion, tamanio_pagina);
+    
     if (cache_entrada_hit(tabla_cache, numero_pagina)) {
         log_info(logger, "PID: %d - Cache Hit - Pagina: %d", PID, numero_pagina);
         t_cache_entrada* cache_entrada = cache_entrada_econtrar_por_numero_pagina(tabla_cache, numero_pagina);
 
         switch (instruccion->tipo) {
-            case WRITE:
-                strncpy(cache_entrada->contenido, instruccion->arg2, sizeof(cache_entrada->contenido) - 1);
-                cache_entrada->contenido[64] = '\0';
+            case WRITE: 
+                char* contenido_a_escribir = obtener_contenido_a_escribir(cache_entrada->contenido, (char*) instruccion->arg2, desplazamiento);
+                strncpy(cache_entrada->contenido, contenido_a_escribir, sizeof(cache_entrada->contenido));
+
                 cache_entrada->bit_mod = true;
                 cache_entrada->bit_uso = true;
-                log_debug(logger, "PID: %d - Acción: ESCRIBIR - Valor: %s", PID, instruccion->arg2);
+                log_debug(logger, "PID: %d - Acción: WRITE - Valor: %s", PID, (char*) instruccion->arg2);
+                log_debug(logger, "PID: %d - Se escribe: %s", PID, contenido_a_escribir);
             break;
 
             default: // case READ
-                cache_entrada->bit_uso = true;
+                char* contenido_a_leer = obtener_contenido_a_leer(cache_entrada->contenido, *(int*) instruccion->arg2, desplazamiento);
                 
-                int n = *(int*) instruccion->arg2;
-                char contenido_a_leer[65];
-                memcpy(contenido_a_leer, cache_entrada->contenido, n);
-                contenido_a_leer[n] = '\0';  
-                log_debug(logger, "PID: %d - Acción: LEER - Valor: %s", PID, contenido_a_leer);
+                cache_entrada->bit_uso = true;
+                log_debug(logger, "PID: %d - Acción: READ - Valor: %s", PID, contenido_a_leer);
             break;
         }
     } else {
-        int desplazamiento = calcular_desplazamiento(instruccion, tamanio_pagina);
         int direccion_fisica;
         int marco;
         char contenido[65];
@@ -231,29 +263,8 @@ int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cant
             log_info(logger, "PID: %d - Cache Miss - Pagina: %d", PID, numero_pagina);
         }
 
-        if (tlb_entrada_hit(tabla_tlb, numero_pagina)) {
-            log_info(logger, "PID: %d - TLB HIT - Pagina: %d", PID, numero_pagina);
-            t_tlb_entrada* tlb_entrada = tlb_entrada_econtrar_por_numero_pagina(tabla_tlb, numero_pagina);
-            if (valores_cpu.reemplazo_tlb == "LRU") {
-                temporal_destroy(tlb_entrada->condicion_reemplazo);
-                tlb_entrada->condicion_reemplazo = temporal_create();
-            }
-            /* traducir direccion logica a fisica usando el marco de la TLB */
-            marco = tlb_entrada->marco;
-            direccion_fisica = marco * tamanio_pagina + desplazamiento;
-
-        } else {
-            /* Si llegó acá hay que obtener el marco consultandolo a Memoria */
-            marco = consultar_marco_a_memoria(numero_pagina, cantidad_niveles, entradas_por_tabla);
-            log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", PID, numero_pagina, marco);
-            direccion_fisica = marco * tamanio_pagina + desplazamiento;
-
-            if (tlb_habilitada()) { // Si llegó acá hubo TLB MISS
-                log_info(logger, "PID: %d - TLB MISS - Pagina: %d", PID, numero_pagina);
-                int pos = tlb_entrada_pos_a_reemplazar(tabla_tlb);
-                tlb_entrada_reemplazar(tabla_tlb, numero_pagina, marco, pos);
-            }
-        }
+        marco = obtener_marco(tabla_tlb, numero_pagina, cantidad_niveles, entradas_por_tabla);
+        desplazamiento = mmu(marco, tamanio_pagina, desplazamiento);
 
         /* Se le consulta a Memoria el contenido que apunta la direccion_fisica */
         send(fd_memoria, &direccion_fisica, sizeof(int), 0);
@@ -267,14 +278,16 @@ int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cant
                 log_info("PID: %d - Memory Update - Página: %d - Frame: %d", PID, numero_pagina, marco);
             }
 
-            log_info(logger, "PID: %d - Cache Add - Pagina: %d", PID, numero_pagina);
-
             /* Se modifica el contenido segun arg2 de instruccion, para escribirlo en cache */
             if (instruccion->tipo == WRITE) {
-                strncpy(contenido, instruccion->arg2, sizeof(contenido) - 1);
-                contenido[64] = '\0';
+                char* contenido_a_escribir = obtener_contenido_a_escribir(contenido, (char*) instruccion->arg2, desplazamiento);
+                strncpy(contenido, contenido_a_escribir, sizeof(contenido));
+
+                log_debug(logger, "PID: %d - Acción: WRITE - Valor: %s", PID, (char*) instruccion->arg2);
+                log_debug(logger, "PID: %d - Se escribe: %s", PID, contenido_a_escribir);
             }
 
+            log_info(logger, "PID: %d - Cache Add - Pagina: %d", PID, numero_pagina);
             cache_entrada_reemplazar(tabla_cache, numero_pagina, contenido, instruccion->tipo, pos);
         } else {
             /* escribir en memoria */
@@ -282,20 +295,16 @@ int execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cant
                 send(fd_memoria, &direccion_fisica, sizeof(int), 0);
                 send(fd_memoria, &instruccion->arg2, tamanio_pagina, 0);
 
-                log_info("PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %s", PID, direccion_fisica, instruccion->arg2);
+                log_info("PID: %d - Acción: WRITE - Dirección Física: %d - Valor: %s", PID, direccion_fisica, (char*) instruccion->arg2);
             }
         }
         
         /* leer contenido de memoria */
         if (instruccion->tipo == READ) {
-            int n = *(int*) instruccion->arg2;
-            char contenido_a_leer[65];
-            memcpy(contenido_a_leer, contenido, n);
-            contenido_a_leer[n] = '\0';   
+            char* contenido_a_leer = obtener_contenido_a_leer(contenido, *(int*) instruccion->arg2, desplazamiento);
 
-            log_info("PID: %d - Acción: LEER - Dirección Física: %d - Valor: %s", PID, direccion_fisica, contenido_a_leer);
+            log_info("PID: %d - Acción: READ - Dirección Física: %d - Valor: %s", PID, direccion_fisica, contenido_a_leer);
         }
-
     }
 }
 
@@ -343,10 +352,28 @@ void execute(t_instruccion* instruccion) {
     }
 }
 
-syscall(t_instruccion* instruccion) {
+// CHECK_INTERRUPT: atiende fd_interrupt de Kernel:
+    // Verifica si hay interrupción pendiente
+bool check_interrupt() {
+    int hay_interrupcion = -1;
+    recv(fd_kernel_interrupt, &hay_interrupcion, sizeof(int), MSG_DONTWAIT);
+    return hay_interrupcion != -1;
+}
+    // Enviar contexto al kernel por interrupción
+void enviar_contexto_a_kernel(int PID, int PC) {
+    send(fd_kernel_dispatch, &PID, sizeof(int32_t), 0);
+    send(fd_kernel_dispatch, &PC, sizeof(int32_t), 0);
+}
+/* CICLO DE INSTRUCCION - FIN */
+
+// SYSCALL: envía la instrucción al Kernel para su procesamiento
+void syscall(t_instruccion* instruccion) {
     t_paquete* p_syscall = crear_paquete(instruccion->tipo);
     
     agregar_a_paquete(p_syscall, PID, sizeof(int32_t));
+    if (instruccion->tipo == IO || instruccion->tipo == DUMP_MEMORY) {
+        agregar_a_paquete(p_syscall, PC, sizeof(int32_t));
+    }
     agregar_a_paquete(p_syscall, instruccion->arg1, sizeof(instruccion->arg1));
     agregar_a_paquete(p_syscall, instruccion->arg2, sizeof(instruccion->arg2));
 
@@ -356,31 +383,19 @@ syscall(t_instruccion* instruccion) {
     eliminar_paquete(p_syscall);
 }
 
-// CHECK_INTERRUPT: atiende fd_interrupt de Kernel:
-    // Verifica si hay interrupción pendiente
-bool check_interrupt() {
-    int hay_interrupcion = 0;
-    recv(fd_kernel_interrupt, &hay_interrupcion, sizeof(int), MSG_DONTWAIT);
-    return hay_interrupcion;
-}
-    // Enviar contexto al kernel por interrupción
-void enviar_contexto_a_kernel(int PID, int PC) {
-    send(fd_kernel_dispatch, &PID, sizeof(int), 0);
-    send(fd_kernel_dispatch, &PC, sizeof(int), 0);
-}
-// CICLO DE INSTRUCCION - FIN
-
-
+// CALCULAR_NUMERO_PAGINA: calcula el número de página a partir de la dirección lógica
 int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina) {
     int direccion_logica = *(int*) instruccion->arg1;
     return floor(direccion_logica / tamanio_pagina);
 }
 
+// CALCULAR_DESPLAZAMIENTO: calcula el desplazamiento dentro de la página
 int calcular_desplazamiento(t_instruccion* instruccion, int tamanio_pagina) {
     int direccion_logica = *(int*) instruccion->arg1;
     return direccion_logica % tamanio_pagina;
 }
 
+// CONSULTAR_MARCO_A_MEMORIA: consulta el marco correspondiente a la página en Memoria
 int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas_por_tabla) {
     int marco;
 
@@ -391,6 +406,39 @@ int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas
     recv(fd_memoria, &marco, sizeof(int), MSG_WAITALL);
 
     return marco;
+}
+
+// Funciones para obtener/calcular direccion fisica
+// TODO: Revisar como consultar direcciones fisicas para actualizar las cache entradas (modificadas) en memoria
+int obtener_marco(t_tlb_entrada* tabla_tlb, int numero_pagina, int cantidad_niveles, int entradas_por_tabla) {
+    int marco;
+
+    if (tlb_entrada_hit(tabla_tlb, numero_pagina)) {
+        log_info(logger, "PID: %d - TLB HIT - Pagina: %d", PID, numero_pagina);
+        t_tlb_entrada* tlb_entrada = tlb_entrada_econtrar_por_numero_pagina(tabla_tlb, numero_pagina);
+        if (valores_cpu.reemplazo_tlb == "LRU") {
+            temporal_destroy(tlb_entrada->condicion_reemplazo);
+            tlb_entrada->condicion_reemplazo = temporal_create();
+        }
+        /* traducir direccion logica a fisica usando el marco de la TLB */
+        marco = tlb_entrada->marco;
+    } else {
+        /* Si llegó acá hay que obtener el marco consultandolo a Memoria */
+        marco = consultar_marco_a_memoria(numero_pagina, cantidad_niveles, entradas_por_tabla);
+        log_info(logger, "PID: %d - OBTENER MARCO - Página: %d - Marco: %d", PID, numero_pagina, marco);
+
+        if (tlb_habilitada()) { // Si llegó acá hubo TLB MISS
+            log_info(logger, "PID: %d - TLB MISS - Pagina: %d", PID, numero_pagina);
+            int pos = tlb_entrada_pos_a_reemplazar(tabla_tlb);
+            tlb_entrada_reemplazar(tabla_tlb, numero_pagina, marco, pos);
+        }
+    }
+
+    return marco;
+}
+
+int mmu(int marco, int tamanio_pagina, int desplazamiento) {
+    return marco * tamanio_pagina + desplazamiento; 
 }
 
 /*

@@ -14,7 +14,7 @@ typedef struct {
 
 t_cache_entrada* tabla_cache_inicializar();
 
-void tabla_cache_destroy(t_cache_entrada* tabla_cache);
+void tabla_cache_destroy(t_cache_entrada* tabla_cache, int cantidad_niveles, int entradas_por_tabla, int tamanio_pagina);
 
 /* t_cache_entrada* cache_entrada_create(int pagina, char* contenido, bool bit_uso, bool bit_mod, bool bit_ptr); */
 
@@ -44,6 +44,5 @@ int puntero_anterior(int pos_apuntada);
 
 int paso_uno(t_cache_entrada* tabla_cache);
 int paso_dos(t_cache_entrada* tabla_cache);
-
 
 #endif
