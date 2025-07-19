@@ -41,9 +41,10 @@ void procesar_archivo(const char* nombre_archivo, t_list* lista_instrucciones);
 void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tabla);
 void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco);
 void suspender_proceso(t_proceso* proceso);
-void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla);
+void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marcos);
 // AUXILIARES
 int cambiar_memoria_disponible(int cantidad);
+bool es_el_marco_evaluado(int marco);
 
 //  MANEJO SWAP
 int escribir_swap(t_proceso* proceso);

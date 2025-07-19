@@ -32,21 +32,11 @@ typedef struct
 
 } t_config_memoria;
 
-typedef struct
-{
-    void **entrada;
-    int cantidad_entradas;
-    int nivel;
-} tabla_paginas; // hay que incorporar un bit de uso y/o modificado a cada pagina?
-
-typedef struct
-{
+typedef struct tabla_paginas {
+    void* entrada_siguiente;
     int nivel;
     int marco;
-    int pid;
-} entrada_final;
-
-
+} tabla_paginas;
 
 
 //FUNCIONES 
@@ -56,7 +46,6 @@ typedef struct
 void cargar_configuracion(char* path);
 t_bitarray* inicializar_bitmap();
 tabla_paginas* crear_tabla_paginacion(int nivel);
-entrada_final* crear_entrada_final();
 FILE *abrir_swapfile();
 
 

@@ -93,30 +93,27 @@ void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tab
 
 void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
     for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
-        
-        if (tabla->nivel == valores_memoria.cantidad_niveles){
-            entrada_final *entrada = (entrada_final*) tabla->entrada[i];
-            if (entrada->marco == -1) {
-                entrada->marco  = marco;
-                entrada->pid    = proceso->pid;
-                list_add(proceso->marcos_ocupados, (void*)(intptr_t)marco);    
-                cambiar_memoria_disponible(-1);
-                break;
-            }
+        tabla_paginas* tabla_a_evaluar = &tabla[i];
+        if (tabla_a_evaluar->nivel == valores_memoria.cantidad_niveles && tabla_a_evaluar->marco == -1) {
+
+            tabla_a_evaluar->marco = marco;
+            list_add(proceso->marcos_ocupados, (void*)(intptr_t)marco);    
+            cambiar_memoria_disponible(-1);
+            break;
+            
         }
-        else if (tabla->nivel < valores_memoria.cantidad_niveles) {
-            asignar_marco(proceso, (tabla_paginas*)tabla->entrada[i], marco);
-        }   //  cuando quiera obtener un marco de la lista, debería hacerlo así;
-            //      int marco = (int)(intptr_t)list_get(proceso->marcos_ocupados, index);
+        else if (tabla_a_evaluar->nivel < valores_memoria.cantidad_niveles) {
+            asignar_marco(proceso, (tabla_paginas*)tabla_a_evaluar->entrada_siguiente, marco);
+        }
     }
     
     //TODO: implementar error ante que no tenga marcos para asignar?
 
 }
 
-void suspender_proceso(t_proceso* proceso) {
+void suspender_proceso(t_proceso* proceso, t_bitarray* bitmap) {
     escribir_swap(proceso);
-    liberar_memoria(proceso, tabla);
+    liberar_memoria(proceso, tabla, bitmap);
     proceso->metricas.bajadas_a_swap++;
 }
 
@@ -124,25 +121,34 @@ void des_suspender_proceso(t_proceso* proceso) {
     
 }
 
-void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla){
-    for(int i = 0; i < valores_memoria.cantidad_niveles; i++){
-        for(int j = 0; j < valores_memoria.entradas_por_tabla; j++){
+void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marcos){
+    while (!list_is_empty(proceso->marcos_ocupados)) {
 
-            if( tabla->nivel  == valores_memoria.cantidad_niveles) {
-            entrada_final *entrada = (entrada_final*) tabla->entrada[j];
-                if (entrada->pid == proceso->pid) {
-                    entrada->marco  = -1;
-                    entrada->pid    = -1;
-                    cambiar_memoria_disponible(1);
+    
+        for(int i = 0; i < valores_memoria.entradas_por_tabla; i++)
+            {
+
+            tabla_paginas* tabla_a_evaluar = &tabla[i];
+
+                if( tabla_a_evaluar->nivel  == valores_memoria.cantidad_niveles) {
+                    if (list_find(proceso->marcos_ocupados, es_el_marco_evaluado) != NULL) {
+                        void destruir_marco_enlazado(void* marco_enlazado) {
+                            free(marco_enlazado);
+                        }
+                        list_remove_and_destroy_element(proceso->marcos_ocupados, tabla_a_evaluar->marco, destruir_marco_enlazado); // Eliminar el marco de la lista de marcos ocupados por el proceso
+                        bitarray_clean_bit(marcos, tabla_a_evaluar->marco);
+                        tabla_a_evaluar->marco = -1; // Desasignar el marco
+                        cambiar_memoria_disponible(1);
+                    }
                 }
-            }
-            else if (tabla->nivel < valores_memoria.cantidad_niveles) {
-                liberar_memoria(proceso, (tabla_paginas*)tabla->entrada[j]);
-            }   //  si no es la última tabla, sigo buscando en las tablas de páginas
+                else if (tabla->nivel < valores_memoria.cantidad_niveles) {
+                    liberar_memoria(proceso, (tabla_paginas*)tabla->entrada[j]);
+                }   //  si no es la última tabla, sigo buscando en las tablas de páginas
 
-        }
+            }
     }
 }
+
 
 int cambiar_memoria_disponible(int modo){
     if (modo == 1) {
@@ -215,6 +221,12 @@ int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccio
 
         }
     }
+}
+
+// AUXILIARES
+
+bool es_el_marco_evaluado(int marco){
+    return (marco == tabla_a_evaluar->marco);
 }
 
 // FUNCIONES A DESARROLLAR

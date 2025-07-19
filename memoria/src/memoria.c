@@ -20,10 +20,10 @@ int main(int argc, char* argv[]) {
     int total_frames    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;
                         
 
-    char*           memoria_usuario = malloc(valores_memoria.tam_memoria);
-    t_bitarray      *marcos         = inicializar_bitmap();
-    tabla_paginas   *tabla          = crear_tabla_paginacion(1);
-    FILE            *swapfile       = inicializar_swapfile();
+    char*           memoria_usuario     = malloc(valores_memoria.tam_memoria);
+    t_bitarray      *marcos             = inicializar_bitmap();
+    tabla_paginas   *tabla_paginacion   = crear_tabla_paginacion(1);
+    FILE            *swapfile           = abrir_swapfile();
 
     //VARIABLES UTILES
 
@@ -96,6 +96,27 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     }
 
     return tabla;
+}
+
+tabla_paginas* crear_tabla_paginacion(int nivel_actual){
+    int cantidad_entradas   = valores_memoria.entradas_por_tabla;
+    int cantidad_niveles    = valores_memoria.cantidad_niveles;
+    
+    tabla_paginas* tabla = malloc(cantidad_entradas * sizeof(tabla_paginas));
+    if (!tabla) return NULL;
+    tabla.nivel = nivel_actual;
+
+    if (tabla->nivel < cantidad_niveles){
+        for (int i = 0; i < cantidad_entradas; i++){
+            tabla[i].entrada_siguiente = (void*)crear_tabla_paginacion(nivel_actual + 1);
+        }
+    } 
+    else {
+        for (int i = 0; i < cantidad_entradas; i++){
+            tabla[i].entrada_siguiente = NULL; // No hay más niveles, las entradas finales no tienen siguiente
+            tabla[i].marco = -1; // Inicialmente sin marco asignado;
+        } 
+    }
 }
 
 entrada_final* crear_entrada_final() {
