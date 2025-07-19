@@ -74,29 +74,6 @@ void cargar_configuracion(char* path) {
     valores_memoria.dump_path          = config_get_string_value(config, "DUMP_PATH");
 }
 
-tabla_paginas* crear_tabla_paginacion(int nivel_actual){
-    int cantidad_entradas   = valores_memoria.entradas_por_tabla;
-    int cantidad_niveles    = valores_memoria.cantidad_niveles;
-    
-    tabla_paginas *tabla        = malloc(sizeof(tabla_paginas));
-    tabla->nivel                = nivel_actual;
-    tabla->cantidad_entradas    = cantidad_entradas;
-    tabla->entrada             = calloc(cantidad_entradas, sizeof(void*));
-
-    if(nivel_actual < cantidad_niveles) {
-        for (int i = 0; i < cantidad_entradas; i++){
-            tabla->entrada[i] = crear_tabla_paginacion(nivel_actual + 1);
-        }
-    }
-    else
-    {
-        for (int i = 0; i < cantidad_entradas; i++){
-            tabla->entrada[i] = crear_entrada_final();
-        } 
-    }
-
-    return tabla;
-}
 
 tabla_paginas* crear_tabla_paginacion(int nivel_actual){
     int cantidad_entradas   = valores_memoria.entradas_por_tabla;
@@ -117,14 +94,6 @@ tabla_paginas* crear_tabla_paginacion(int nivel_actual){
             tabla[i].marco = -1; // Inicialmente sin marco asignado;
         } 
     }
-}
-
-entrada_final* crear_entrada_final() {
-    entrada_final *entrada = malloc(sizeof(entrada_final));
-    entrada->nivel = valores_memoria.cantidad_niveles; 
-    entrada->marco = -1; // Inicialmente sin marco asignado
-    entrada->pid = -1; // Inicialmente sin PID asignado
-    return entrada;
 }
 
 t_bitarray *inicializar_bitmap() {
