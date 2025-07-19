@@ -5,22 +5,14 @@ void* aceptar_cpu(void* _) {
         int fd_client_cpu = esperar_cliente(fd_server_cpu, logger, "CPU");
         
         // Recibir ID de CPU
-        int id_cpu;
-        recv(fd_client_cpu, &id_cpu, sizeof(id_cpu), MSG_WAITALL);
+        int id_cpu = recibir_handshake(fd_client_cpu, logger);//Recibo el id de CPU para identificarla
 
         //Enviar configuración específica del MMU al CPU
         enviar_configuracion_mmu(fd_client_cpu);
-    
-        //Establecer handshake con CPU
-        recibir_handshake(fd_client_cpu, logger);
 
         // Crear o actualizar conexión
         cpu_conexion_t* cpu = buscar_o_crear_cpu(id_cpu);
-        
-        pthread_mutex_lock(&cpu->mutex);
         cpu->socket = fd_client_cpu;
-        cpu->activo = true;
-        pthread_mutex_unlock(&cpu->mutex);
         
         // Crear hilo para manejar la conexión
         pthread_create(&cpu->hilo, NULL, manejar_conexion_cpu, cpu);
@@ -30,12 +22,16 @@ void* aceptar_cpu(void* _) {
     }
 }
 
-void enviar_configuracion_mmu(int fd_cpu) {
-    int tam_pagina = valores_memoria.tam_pagina;
-    int cant_niveles = valores_memoria.cantidad_niveles;
-    
-    send(fd_cpu, &tam_pagina, sizeof(int), 0);
-    send(fd_cpu, &cant_niveles, sizeof(int), 0);
+void aceptar_kernel() {
+    while(1) {
+        fd_kernel = esperar_cliente(fd_memoria, logger, "KERNEL");
+        
+        // Establecer handshake con Kernel
+        recibir_handshake(fd_kernel, logger);
+        
+        log_debug(logger, "Conexión con Kernel establecida");
+        
+    }
 }
 
 void crear_hilo_escucha_cpu(){
@@ -45,26 +41,47 @@ void crear_hilo_escucha_cpu(){
     log_debug(logger, "Hilo de escucha de CPU creado");
 }
 
+void crear_hilo_escucha_kernel(){
+    pthread_t hilo_kernel;
+    pthread_create(&hilo_kernel, NULL, (void*) aceptar_kernel, NULL);
+    pthread_detach(hilo_kernel);
+    log_debug(logger, "Hilo de escucha de Kernel creado");
+}
+
+void enviar_configuracion_mmu(int fd_cpu) {
+    int tam_pagina = valores_memoria.tam_pagina;
+    int cant_niveles = valores_memoria.cantidad_niveles;
+    //TODO Empaquetar datos para enviar de forma serializada
+    send(fd_cpu, &tam_pagina, sizeof(int), 0);
+    send(fd_cpu, &cant_niveles, sizeof(int), 0);
+}
+
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) { 
     
-    // Buscar la CPU en la lista de CPUs activas
-    id_cpu_a_buscar = id_cpu; // Asignar el ID de CPU a buscar
-    cpu_conexion_t* cpu = list_find(lista_cpu_activas, buscar_cpu_por_id);
+    void* buscar_cpu_por_id(void* elemento) {
+        cpu_conexion_t* cpu = (cpu_conexion_t*) elemento;
+        return cpu->id_cpu == id_cpu;
+    };
     
-    if (cpu == NULL) { 
-        // Si no existe la CPU, se crea una nueva
+    // Buscar la CPU en la lista de CPUs activas
+    cpu_conexion_t* cpu = list_find(lista_cpu_activas, (void*) buscar_cpu_por_id); //Busca la CPU por id y la retorna. Retorna NULL si no existe
+    
+    if (cpu == NULL) { // Si no existe la CPU, se crea una nueva
         cpu = malloc(sizeof(cpu_conexion_t));
         
         // Inicializar los campos
         cpu->id_cpu = id_cpu;
         cpu->socket = -1;
-        cpu->activo = false;
+        cpu->activo = false; //FIXME Que seria una CPU activa?
+        cpu->hilo = 0;
         
-        // Inicializar el mutex
-        pthread_mutex_init(&cpu->mutex, NULL);
+        // Inicializar el mutex 
+        //pthread_mutex_init(&cpu->mutex, NULL); //FIXME si es necesario el mutex, inicializar 
         
         // Agregar a la lista de CPUs activas
+        pthread_mutex_lock(&mutex_lista_cpu_activas);
         list_add(lista_cpu_activas, cpu);
+        pthread_mutex_unlock(&mutex_lista_cpu_activas);
         
         log_debug(logger, "CPU %d agregada a la lista", cpu->id_cpu);
     }

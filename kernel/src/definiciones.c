@@ -21,3 +21,5 @@ pthread_mutex_t mutex_cola_READY = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_BLOCKED = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_SUSPENDED_BLOCKED = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_SUSPENDED_READY = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_cpu_activas = PTHREAD_MUTEX_INITIALIZER; //Mutex para proteger el acceso a la lista de CPU activas
+pthread_mutex_t mutex_lista_io_activas = PTHREAD_MUTEX_INITIALIZER; //Mutex para proteger el acceso a la lista de IO activas

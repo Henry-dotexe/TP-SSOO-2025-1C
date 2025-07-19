@@ -12,16 +12,17 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
     cpu_conexion_t* cpu = list_find(lista_cpu_activas, (void*) buscar_cpu_por_id); //Busca la CPU por id y la retorna. Retorna NULL si no existe
 
     if (cpu == NULL) { //Si no existe la CPU, se crea
-        cpu = malloc(sizeof(cpu_conexion_t)); //TODO Duda: Se puede desconectar una cpu a mitad de la ejecucion? En tal caso debe haber logica para liberar estructuras estas estructuras. 
+        cpu = malloc(sizeof(cpu_conexion_t)); //TODO Duda: Se puede desconectar una cpu a mitad de la ejecucion? En tal caso debe haber logica para liberar estas estructuras. 
         cpu->id_cpu = id_cpu;
         cpu->socket_dispatch = -1;
         cpu->socket_interrupt = -1;
         cpu->estado = CPU_LIBRE;
         cpu->registrada = false;
         cpu->hilo_atencion = 0;
-        //mutex
+        
+        pthread_mutex_lock(&mutex_lista_cpu_activas);
         list_add(lista_cpu_activas, cpu);
-        //mutex
+        pthread_mutex_unlock(&mutex_lista_cpu_activas);
 
         log_debug(logger, "CPU %d agregada a la lista", cpu->id_cpu);
     }

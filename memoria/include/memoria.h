@@ -60,5 +60,9 @@ t_log* logger;
 t_config* config;
 t_config_memoria valores_memoria;
 
+/* ------------ Semaforos ---------------------*/
+pthread_mutex_t mutex_lista_cpu_activas;
+
+
 #endif 
 

@@ -1,0 +1,1 @@
+pthread_mutex_t mutex_lista_cpu_activas = PTHREAD_MUTEX_INITIALIZER;

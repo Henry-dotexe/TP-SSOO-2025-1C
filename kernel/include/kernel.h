@@ -141,6 +141,8 @@ extern pthread_mutex_t mutex_cola_BLOCKED;
 extern pthread_mutex_t mutex_cola_SUSPENDED_BLOCKED;
 extern pthread_mutex_t mutex_cola_SUSPENDED_READY;
 extern pthread_mutex_t mutex_lista_PCB;
+extern pthread_mutex_t mutex_lista_cpu_activas; //Mutex para proteger el acceso a la lista de CPU activas
+extern pthread_mutex_t mutex_lista_io_activas; //Mutex para proteger el acceso a la
 
 
 #endif /* KERNEL_H_ */
