@@ -3,33 +3,38 @@
 
 #include "kernel.h"
 
-/*Funciones principales para operar los planificadores y usar el resto de funciones*/
+/*--------------- Funciones principales de los planificadores sus hilos ------------------*/
 
+//Funcion principal del planificador corto plazo. Inicia el algoritmo de planificacion segun archivo config.
 void planificador_corto_plazo(); 
-void iniciar_procesos(); //Obtiene nuevos procesos de cola NEW y pasa los inicializa a READY
-void terminar_procesos(); //Finaliza los procesos consumiendo la cola EXIT
-void crear_hilos_planificador_largo_plazo();
+//Obtiene nuevos procesos de cola NEW y pasa los inicializa a READY
+void iniciar_procesos(); 
+//Finaliza los procesos consumiendo la cola EXIT
+void terminar_procesos(); 
+//Crea los hilos de iniciar_procesos y terminar_procesos
+void crear_hilos_planificador_largo_plazo(); 
+//Crea el hilo de planificador corto plazo
 void crear_hilo_planificador_corto_plazo();
 
 
 //------------------------ PLANIFICADOR LARGO PLAZO ------------------------//
 
-/*Creacion y finalizacion de procesos*/
+//Crea un PCB segun datos recibidos mediante syscall
 t_PCB* crear_pcb(char* path, int size_proceso);
+//Encola un PCB en cola_NEW y avisa al planificador
+void encolar_proceso_en_NEW(t_PCB* pcb);
+//Crea PCB en NEW y lo encola
 void crear_proceso_en_NEW(char* path, int size_proceso);
+//Consulta si hay espacio en memoria para crear un proceso. Retorna -1 si no hay espacio o 1 si se pudo crear el proceso
 int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso); 
 
-/*Funciones para obtener elementos de listas/colas*/
+//Obtiene el PCB a partir del PID
 t_PCB* buscar_PCB(int pid);
-//t_mutex* buscar_mutex(t_PCB* pcb, char* recurso);
-
-/*Inicializar procesos (NEW->READY mediante comunicacion con memoria) */
+//Inicializa procesos (NEW->READY) mediante comunicacion con memoria
 void inicializar_proceso(t_PCB* pcb); 
-
-/*Bloqueo de hilos - Manejo cola Blocked u otras colas de bloqueado*/
 //Bloquea el proceso en la cola de bloqueados
-void bloquear_proceso(t_PCB* pcb);
-//Desbloquea el proceso y 
+void bloquear_proceso(t_PCB* pcb, char* dispositivo_io);
+//Desbloquea el proceso y encola en READY
 void desbloquear_proceso(int pid); 
 
 /* Finalizacion de procesos */

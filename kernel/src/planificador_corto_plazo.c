@@ -42,14 +42,17 @@ void dispatch(){
     proceso_ejecutando->status = "EXEC";
     pthread_mutex_unlock(&mutex_proceso_ejecutando);
 
-    send(cpu->socket_dispatch, proceso_ejecutando->pid, sizeof(int), 0); //Envio a pid al CPU libre para que lo ejecute
-    send(cpu->socket_dispatch, proceso_ejecutando->program_counter, sizeof(int), 0); //Envio el PCB del proceso a ejecutar al CPU
+    t_paquete* paquete = crear_paquete(CPU_DISPATCH);
+    agregar_a_paquete(paquete, &proceso_ejecutando->pid, sizeof(int));
+    agregar_a_paquete(paquete, &proceso_ejecutando->program_counter, sizeof(int));
+    enviar_paquete(paquete, cpu->socket_dispatch); //Envio proceso (PID + PC) a la CPU libre encontrada
+    eliminar_paquete(paquete); 
 
 }
 
 //Bloqueo de procesos
 
-void bloquear_proceso(t_PCB* pcb){
+void bloquear_proceso(t_PCB* pcb, char* dispositivo_io){
     
     pcb->estado = BLOCKED; //Seteo el estado del proceso a BLOCKED
 
@@ -58,7 +61,7 @@ void bloquear_proceso(t_PCB* pcb){
     list_add(cola_BLOCKED, pcb); //Agrego el PCB a la cola de bloqueados
     pthread_mutex_unlock(&mutex_cola_BLOCKED);
     //Inicio timer de bloqueo
-    log_info(logger, "## (<%d>) - Bloqueado por IO: <DISPOSITIVO_IO>", pcb->pid);
+    log_info(logger, "## (<%d>) - Bloqueado por IO: <%s>", pcb->pid, dispositivo_io);
     log_info(logger, "## (<%d>) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
 
     log_debug(logger, "Se agrega el PID %d a la cola de bloqueados", pcb->pid);
@@ -105,7 +108,7 @@ void planificar_sjf(){} //TODO Desarrollar funcion
 
 void planificar_sjf_con_desalojo(){} //TODO Desarrollar funcion
 
-//Funcion principal de planificador corto plazo
+/*-------------- Funcion principal de planificador corto plazo ------------*/
 
 void planificador_corto_plazo(void* _){
     //Logica para escoger un algoritmo y ejecutarlo en bucle para hacer el dispatch a cpu
@@ -131,7 +134,6 @@ void crear_hilo_planificador_corto_plazo(){
     pthread_detach(hilo_planificador_corto_plazo); //Se separa el hilo para que no se quede esperando
     log_debug(logger, "Hilo de planificador corto plazo creado");
 }
-
 
 const char* nombre_estado_proceso(t_PCB* pcb) {
     //Devuelve el nombre del estado del proceso

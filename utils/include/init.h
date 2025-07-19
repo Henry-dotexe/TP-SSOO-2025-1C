@@ -26,7 +26,7 @@ typedef enum {
 	GUARDAR_CONTEXTO,
     ENVIAR_CONTEXTO,               
     ENVIAR_INSTR,
-    READ_MEM_CPU_MEMORIA,
+    READ_MEM_CPU_MEMORIA, //10
     WRITE_MEM_CPU_MEMORIA,
     READ_MEM_RESPUESTA,
     
@@ -39,8 +39,11 @@ typedef enum {
     FINALIZAR_PROCESO,
     OK_FIN_PROCESO,
 
+    //KERNEL - CPU
+    CPU_DISPATCH, //20
+
     //IO - Kernel
-    IO_TERMINADA   //20
+    IO_TERMINADA
 	
 } op_code;
 

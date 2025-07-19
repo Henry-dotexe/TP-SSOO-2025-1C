@@ -38,10 +38,7 @@ typedef struct t_PCB{
     t_estado_proceso estado; //Estado del proceso
     int ME[7]; //Metricas de estado: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
     float MT[7];// Metricas de tiempo por estado. Estados: del proceso
-    int ME[7]; //Metricas de estado: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
-
-    //char* nombre_archivo;
-    //int tamanio;
+    int size_proceso; // Size del proceso en bytes. Se usa para algoritmo PMCP y conexiones con memoria
 }t_PCB;
 
 //Estructuras para administracion de dispositivos IO y CPU
@@ -129,10 +126,11 @@ extern int fd_client_io;
 extern int fd_server_io;
 
 //Semaforos binarios y mutex
-extern sem_t sem_proceso_en_NEW; 
+extern sem_t sem_proceso_en_NEW; //semaforo para indicar que hay un proceso en NEW
 extern sem_t sem_proceso_en_READY; //Semaforo para indicar que hay un proceso en READY
-extern sem_t sem_proceso_terminado; //Semaforo para indicar terminacion de proceso
-extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria
+extern sem_t sem_proceso_terminado; //Semaforo para indicar terminacion de un proceso en kernel. Indica que hay procesos en cola EXIT
+extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria luego de finalizar un proceso
+extern sem_t sem_proceso_finalizado_en_memoria; //Semaforo para indicar que se finalizo un proceso en memoria. Permite que se elimine el PCB asociado.
 
 extern pthread_mutex_t mutex_proceso_ejecutando;
 extern pthread_mutex_t mutex_proceso_a_ejecutar;
@@ -140,6 +138,8 @@ extern pthread_mutex_t mutex_proceso_terminado;
 extern pthread_mutex_t mutex_cola_NEW;
 extern pthread_mutex_t mutex_cola_READY;
 extern pthread_mutex_t mutex_cola_BLOCKED;
+extern pthread_mutex_t mutex_cola_SUSPENDED_BLOCKED;
+extern pthread_mutex_t mutex_cola_SUSPENDED_READY;
 extern pthread_mutex_t mutex_lista_PCB;
 
 

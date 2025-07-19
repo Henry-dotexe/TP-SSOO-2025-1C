@@ -110,7 +110,7 @@ static void atender_CPU(void* arg){
 
 const char* nombre_operacion(op_code operacion) {
     switch (operacion) {
-        case INIT_PROC: return "IO";
+        case INIT_PROC: return "INIT_PROC";
         case EXIT: return "EXIT";
         case DUMP_MEMORY: return "DUMP_MEMORY";
         case IO: return "IO";

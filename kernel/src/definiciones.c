@@ -14,8 +14,10 @@ int nro_procesos = 0;
 
 pthread_mutex_t mutex_proceso_ejecutando = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_proceso_a_ejecutar = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_proceso_terminado = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_PCB = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_NEW = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_READY = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_lista_PCB = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_BLOCKED = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_proceso_terminado = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cola_SUSPENDED_BLOCKED = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cola_SUSPENDED_READY = PTHREAD_MUTEX_INITIALIZER;
