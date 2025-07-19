@@ -131,6 +131,12 @@ void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marco
             tabla_paginas* tabla_a_evaluar = &tabla[i];
 
                 if( tabla_a_evaluar->nivel  == valores_memoria.cantidad_niveles) {
+                    
+                    bool es_el_marco_evaluado(void* marco_ptr) {
+                        int marco = (int)(intptr_t)marco_ptr;
+                        return (marco == tabla_a_evaluar->marco);
+                    }
+                    
                     if (list_find(proceso->marcos_ocupados, es_el_marco_evaluado) != NULL) {
                         void destruir_marco_enlazado(void* marco_enlazado) {
                             free(marco_enlazado);
@@ -142,7 +148,7 @@ void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marco
                     }
                 }
                 else if (tabla->nivel < valores_memoria.cantidad_niveles) {
-                    liberar_memoria(proceso, (tabla_paginas*)tabla->entrada[j]);
+                    liberar_memoria(proceso, (tabla_paginas*)tabla_a_evaluar->entrada_siguiente, marcos);
                 }   //  si no es la última tabla, sigo buscando en las tablas de páginas
 
             }
@@ -207,17 +213,19 @@ int escribir_marco_swap(const char* path_swapfile, const void *puntero_memoria, 
 
 int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccion_logica) {
     for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
-        if (tabla->entrada[i] == direccion_logica[tabla->nivel]){
+
+        tabla_paginas* tabla_a_evaluar = &tabla[i];
+
+        if (i == direccion_logica[tabla_a_evaluar->nivel]){
 
             proceso->metricas.accesos_a_tabla ++;
             //TODO: incorporar retardo de acceso.
 
-            if (tabla->nivel == valores_memoria.cantidad_niveles) {
-                entrada_final *entrada = (entrada_final*) tabla->entrada[i];
-                return entrada->marco;
+            if (tabla_a_evaluar->nivel == valores_memoria.cantidad_niveles) {
+                return tabla_a_evaluar->marco;
             }
 
-            return acceso_tabla_paginas(proceso, tabla->entrada[i], direccion_logica);
+            return acceso_tabla_paginas(proceso, tabla_a_evaluar, direccion_logica);
 
         }
     }
@@ -225,9 +233,8 @@ int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccio
 
 // AUXILIARES
 
-bool es_el_marco_evaluado(int marco){
-    return (marco == tabla_a_evaluar->marco);
-}
+
+
 
 // FUNCIONES A DESARROLLAR
 
