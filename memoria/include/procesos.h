@@ -38,15 +38,10 @@ void procesar_archivo(const char* nombre_archivo, t_list* lista_instrucciones);
 void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tabla);
 void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco);
 void suspender_proceso(t_proceso* proceso);
-<<<<<<< Updated upstream
 void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marcos);
-// AUXILIARES
-=======
-void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla);
 
 /*------------------- FUNCIONES AUXILIARES ---------------------*/
 
->>>>>>> Stashed changes
 int cambiar_memoria_disponible(int cantidad);
 bool es_el_marco_evaluado(int marco);
 
@@ -54,7 +49,7 @@ bool es_el_marco_evaluado(int marco);
 int escribir_swap(t_proceso* proceso);
 int escribir_marco_swap(const char* path_swapfile, const void *puntero_memoria, size_t tamanio_escritura);
 
-// TODO: FUNCIONES A DESARROLLAR
+/*------------------ FUNCIONES A DESARROLLAR ----------------*/ //TODO: Desarrollar
 
 int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccion_logica);
 char* lectura_memoria(t_proceso* proceso, int direccion_fisica);
@@ -65,6 +60,7 @@ void leer_pagina_completa();
 void actualizar_pagina_completa();
 void memory_dump();
 void manejar_swap();
+
 
 // VARIABLES GLOBALES
 
