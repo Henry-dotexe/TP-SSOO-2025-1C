@@ -6,6 +6,7 @@
 typedef struct {
     int id_cpu;
     int socket;
+    bool activo; // Indica si la conexión está activa. Esto es si el CPU tiene un proceso ejecutando.
     pthread_t hilo;
 } cpu_conexion_t;
 
@@ -15,12 +16,13 @@ void enviar_configuracion_mmu(int fd_cpu);
 /*------------------ Funciones de servidor multihilo ---------------------*/
 void crear_hilo_escucha_cpu(); // Crea un hilo para escuchar conexiones de CPU
 void crear_hilo_escucha_kernel();  // Crea un hilo para escuchar conexiones del Kernel
-void* aceptar_cpu(void* _);    // Acepta conexiones de CPU
-void aceptar_kernel();   // Acepta conexiones del Kernel
+// Acepta conexiones de CPU y crea hilo para atender peticiones
+void* aceptar_cpu(void* _);
+// Acepta conexiones del Kernel y crea hilo para atender peticiones
+void aceptar_kernel();
 
 /*------------------ Funciones para peticiones de CPU ---------------------*/
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de CPU activas. Si no existe, la crea. Retorna la CPU encontrada o creada.
-bool buscar_cpu_por_id(void* elemento);
 void* manejar_conexion_cpu(void* arg); //TODO: faltan desarrollar todas las aux
 int manejar_solicitud_instruccion(cpu_conexion_t* cpu);
 int manejar_acceso_tabla_paginas(cpu_conexion_t* cpu);
@@ -29,10 +31,11 @@ int manejar_escritura_memoria(cpu_conexion_t* cpu);
 
 
 /*------------------ Funciones para peticiones de Kernel ---------------------*/
-//void peticion_creacion_proceso();
-//void peticion_finalizacion_proceso(); 
-int manejar_memory_dump(cpu_conexion_t* cpu);
-int manejar_operacion_swap(cpu_conexion_t* cpu);
+void atender_kernel(void* arg); //Atiende las peticiones del Kernel
+//void peticion_creacion_proceso(int pid, int size_proceso);
+//void peticion_finalizacion_proceso(int pid);
+int peticion_memory_dump();
+int manejar_operacion_swap();
 
 // VARIABLES GLOBALES
 t_list* lista_cpu_activas = NULL; // Lista de CPUs activas

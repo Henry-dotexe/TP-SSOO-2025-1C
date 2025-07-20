@@ -11,7 +11,7 @@ static void atender_CPU(void* arg){
          
         log_debug(logger,"Esperando a que llegue la syscall");
         if (recv(cpu->socket_dispatch, &cod_op, sizeof(op_code), MSG_WAITALL) < 1) { //TODO Revisar el otro extremo de esta comunicacion
-        	log_info(logger, "Cliente desconectado");
+        	log_debug(logger, "Cliente desconectado");
             return;
         }
         char* operacion = nombre_operacion(cod_op);

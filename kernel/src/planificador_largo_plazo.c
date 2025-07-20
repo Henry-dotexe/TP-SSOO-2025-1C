@@ -98,10 +98,10 @@ int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso){
 
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
-    agregar_a_paquete(paquete, &pid, sizeof(int)); //Agrego el PID del proceso al paquete
-    agregar_a_paquete(paquete, &size_proceso, sizeof(int)); //Agrego el tamanio del proceso al paquete
-    enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
-    eliminar_paquete(paquete); //Libero el paquete
+    agregar_a_paquete(paquete, &pid, sizeof(int)); 
+    agregar_a_paquete(paquete, &size_proceso, sizeof(int)); 
+    enviar_paquete(paquete, fd_memoria); 
+    eliminar_paquete(paquete); 
 
     int respuesta;
     recv(fd_memoria, &respuesta, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria

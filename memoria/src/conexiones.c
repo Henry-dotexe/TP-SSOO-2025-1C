@@ -28,7 +28,10 @@ void aceptar_kernel() {
         
         // Establecer handshake con Kernel
         recibir_handshake(fd_kernel, logger);
-        
+
+        pthread_t hilo_kernel;
+        pthread_create(&hilo_kernel, NULL, atender_kernel, NULL);
+        pthread_detach(hilo_kernel);
         log_debug(logger, "Conexión con Kernel establecida");
         
     }
@@ -51,9 +54,11 @@ void crear_hilo_escucha_kernel(){
 void enviar_configuracion_mmu(int fd_cpu) {
     int tam_pagina = valores_memoria.tam_pagina;
     int cant_niveles = valores_memoria.cantidad_niveles;
-    //TODO Empaquetar datos para enviar de forma serializada
-    send(fd_cpu, &tam_pagina, sizeof(int), 0);
-    send(fd_cpu, &cant_niveles, sizeof(int), 0);
+    t_paquete* paquete = crear_paquete(cod_op);
+    agregar_a_paquete(paquete, &tam_pagina, sizeof(int)); 
+    agregar_a_paquete(paquete, &cant_niveles, sizeof(int)); 
+    enviar_paquete(paquete, fd_memoria); 
+    eliminar_paquete(paquete); 
 }
 
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) { 
@@ -72,11 +77,8 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
         // Inicializar los campos
         cpu->id_cpu = id_cpu;
         cpu->socket = -1;
-        cpu->activo = false; //FIXME Que seria una CPU activa?
+        cpu->activo = true; // Por defecto, se considera la conexion activa ya que el CPU que se conecto esta ejecutando
         cpu->hilo = 0;
-        
-        // Inicializar el mutex 
-        //pthread_mutex_init(&cpu->mutex, NULL); //FIXME si es necesario el mutex, inicializar 
         
         // Agregar a la lista de CPUs activas
         pthread_mutex_lock(&mutex_lista_cpu_activas);
@@ -88,12 +90,6 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
     
     return cpu;
 }
-
-// Función auxiliar para buscar CPU por ID
-bool buscar_cpu_por_id(void* elemento) {
-        cpu_conexion_t* cpu = (cpu_conexion_t*) elemento;
-        return cpu->id_cpu == id_cpu_a_buscar;
-    }
 
 void* manejar_conexion_cpu(void* arg) {
     cpu_conexion_t* cpu = (cpu_conexion_t*)arg;
@@ -120,12 +116,6 @@ void* manejar_conexion_cpu(void* arg) {
             case ESCRITURA_MEMORIA:
                 manejar_escritura_memoria(cpu);
                 break;
-            case MEMORY_DUMP:
-                manejar_memory_dump(cpu);
-                break;
-            case OPERACION_SWAP:
-                manejar_operacion_swap(cpu);
-                break;
         }
     }
     
@@ -135,4 +125,41 @@ void* manejar_conexion_cpu(void* arg) {
     pthread_mutex_unlock(&cpu->mutex);
     
     return NULL;
+}
+
+void atender_kernel(void* arg) {
+    op_code cod_op;
+    int socket_kernel = *(int*)arg; //Socket del kernel
+    
+    if (recv(socket_kernel, &cod_op, sizeof(op_code), MSG_WAITALL) < 1) {
+        log_debug(logger, "Cliente desconectado");
+        return;
+    }
+    t_list* lista_parametros = recibir_paquete(socket_kernel);
+    int pid = *(int*)list_get(lista_parametros, 0);
+    switch(cod_op){
+        case CREAR_PROCESO:
+            int size_proceso = *(int*)list_get(lista_parametros, 1);
+            //peticion_creacion_proceso(pid,size_proceso);
+            break;
+
+        case FINALIZAR_PROCESO:
+            //peticion_finalizacion_proceso(pid);
+            break;
+        
+        case HACER_DUMP:
+            //peticion_memory_dump();
+            break;
+        
+        case -1:
+            log_error(logger, "El cliente 'KERNEL' se desconecto");
+            control_key = 0;
+            break;
+
+        default:
+            log_warning(logger,"Operacion %d desconocida.",cod_op);
+            break;
+    }
+    close(socket_kernel);
+    log_debug(logger, "Atención a modulo Kernel finalizada. Finalizando hilo de atencion");
 }

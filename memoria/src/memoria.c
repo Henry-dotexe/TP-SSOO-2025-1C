@@ -40,6 +40,7 @@ int main(int argc, char* argv[]) {
 
     fd_server_cpu = iniciar_servidor(valores_memoria.puerto_escucha_cpu, logger, "MEMORIA - CPU");
     crear_hilo_escucha_cpu();
+    crear_hilo_escucha_kernel();
 
     // Envio config de mmu
     enviar_configuracion_mmu(fd_cpu);
