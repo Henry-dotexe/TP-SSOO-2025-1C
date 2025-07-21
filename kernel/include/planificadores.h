@@ -30,6 +30,8 @@ int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso);
 
 //Obtiene el PCB a partir del PID
 t_PCB* buscar_PCB(int pid);
+//Compara dos PCBs por size de proceso para ordenar la cola NEW
+bool comparar_pcb_por_size(void* pcb1, void* pcb2);
 //Inicializa procesos (NEW->READY) mediante comunicacion con memoria
 void inicializar_proceso(t_PCB* pcb); 
 //Bloquea el proceso en la cola de bloqueados
@@ -46,15 +48,21 @@ void avisar_finalizacion_proceso(int pid);
 t_PCB* planificar_fifo_largo();
 t_PCB* planificar_pmcp_largo(); //Pendiente desarrollar
 
+//------------------------ PLANIFICADOR MEDIANO PLAZO ------------------------//
+void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb); //Encola el proceso en SUSPENDED_READY
+void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb); //Encola el proceso en SUSPENDED_BLOCKED
+
 //------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
 
 void planificar_fifo_corto(); 
 void planificar_sjf(); //Pendiente desarrollar
 void planificar_sjf_con_desalojo(); //Pendiente desarrollar
-void dispatch_proceso(); //Pendiente
-void dispatch(); //Dispatch sin semaforo para proceso que vuelven al cpu instantaneamente
+//Pendiente. Dispatch con semaforos para sincronizacion del planificador de corto plazo. Se usa para procesos que no vuelven al CPU inmediatamente.
+void dispatch_proceso(); 
+//Dispatch sin semaforo para procesos que vuelven al CPU inmediatamente
+void dispatch(); 
 void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu); //Desaloja el proceso en ejecucion y lo devuelve a la cola de READY.
-void encolar_proceso_en_ready(t_PCB* pcb); //Encola un proceso en READY
+void encolar_proceso_en_READY(t_PCB* pcb); //Encola un proceso en READY
 //Manejo de CPU
 const char* nombre_estado_proceso(t_PCB* pcb); //Devuelve el nombre del estado del proceso
 

@@ -23,8 +23,7 @@ void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu) {
     proceso_ejecutando = NULL;
     pthread_mutex_unlock(&mutex_proceso_ejecutando);
 
-    pcb_desalojado->estado = READY;
-    encolar_proceso_en_ready(pcb_desalojado); //Encola el proceso desalojado en READY
+    encolar_proceso_en_READY(pcb_desalojado); //Encola el proceso desalojado en READY
     log_debug(logger, "## (<%d>) - Desalojado por algoritmo SJF/SRT", pcb_desalojado->pid);
 } 
 
@@ -39,7 +38,10 @@ void dispatch(){
     
     pthread_mutex_lock(&mutex_proceso_ejecutando); //Bloqueo el mutex para evitar que se modifique el proceso_ejecutando mientras se hace el dispatch
     proceso_ejecutando = proceso_a_ejecutar;
+    temporal_stop(proceso_ejecutando->MT[READY]); //Detengo el timer de READY
     proceso_ejecutando->status = "EXEC";
+    proceso_ejecutando->ME[EXEC]++; //Aumento la metrica de estado EXEC
+    temporal_resume(proceso_ejecutando->MT[EXEC]); //Inicio el timer de EXEC
     pthread_mutex_unlock(&mutex_proceso_ejecutando);
 
     t_paquete* paquete = crear_paquete(CPU_DISPATCH);
@@ -54,15 +56,19 @@ void dispatch(){
 
 void bloquear_proceso(t_PCB* pcb, char* dispositivo_io){
     
+    log_info(logger, "## (<%d>) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
+    
+    temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual
     pcb->estado = BLOCKED; //Seteo el estado del proceso a BLOCKED
+    pcb->ME[BLOCKED]++; //Aumento la metrica de estado BLOCKED
+    temporal_resume(pcb->MT[BLOCKED]); //Inicio el timer de estado BLOCKED 
 
     //Agrego el PCB a la cola de bloqueados
     pthread_mutex_lock(&mutex_cola_BLOCKED);
     list_add(cola_BLOCKED, pcb); //Agrego el PCB a la cola de bloqueados
     pthread_mutex_unlock(&mutex_cola_BLOCKED);
-    //Inicio timer de bloqueo
+    
     log_info(logger, "## (<%d>) - Bloqueado por IO: <%s>", pcb->pid, dispositivo_io);
-    log_info(logger, "## (<%d>) Pasa del estado EXEC al estado BLOCKED", pcb->pid);
 
     log_debug(logger, "Se agrega el PID %d a la cola de bloqueados", pcb->pid);
 } 
@@ -78,7 +84,7 @@ void desbloquear_proceso(int pid){
     t_PCB* pcb = list_remove_by_condition(cola_BLOCKED,_buscar_pcb);
     pthread_mutex_unlock(&mutex_cola_BLOCKED);
 
-    encolar_proceso_en_ready(pcb); //Encola el proceso en READY
+    encolar_proceso_en_READY(pcb); //Encola el proceso en READY
 
     log_debug(logger,"Se ha desbloqueado el proceso con ID:%d",pcb->pid);
     //Opcional retornar el pcb.

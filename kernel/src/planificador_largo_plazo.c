@@ -10,9 +10,13 @@ t_PCB* crear_pcb(char* path, int size_proceso){
     pcb->estado = NEW; 
     for(int i = 0; i < 7; i++) { //Inicializo las metricas de estado y tiempo por estado
         pcb->ME[i] = 0; 
-        pcb->MT[i] = 0.0;
+        pcb->MT[i] = temporal_create(); //Inicializo los timers de estado
+        if(i!=0) {
+            temporal_stop(pcb->MT[i]); //Detengo los timers de estado excepto el de NEW
+        }
     }
     //pcb->nombre_archivo = strdup(path); //En caso de necesitar guardar el nombre del archivo
+    pcb->ME[NEW]++; //Aumento la metrica de estado NEW
     pcb->size_proceso = size_proceso; //Seteo el tamanio del archivo
 
 
@@ -25,45 +29,99 @@ void crear_proceso_en_NEW(char* path, int size_proceso){
     t_PCB* pcb = crear_pcb(path, size_proceso); //Creo el PCB
 
     encolar_proceso_en_NEW(pcb); //Encola el proceso en cola_NEW y avisa al planificador
-    
-    log_info(logger, "## (<%d>) Se crea el proceso - Estado: NEW", pcb->pid);
 }
 
 void encolar_proceso_en_NEW(t_PCB* pcb) {
+    log_info(logger, "## (<%d>) Se crea el proceso - Estado: NEW", pcb->pid);
+    
     pthread_mutex_lock(&mutex_cola_NEW);
     list_add(cola_NEW, pcb); 
     pthread_mutex_unlock(&mutex_cola_NEW); 
 
-    sem_post(&sem_proceso_en_NEW); //Señal para indicar que hay un proceso en NEW
+
+    
     log_debug(logger, "Se agrega el PCB con PID %d a la cola NEW", pcb->pid);
+    
+    sem_post(&sem_proceso_en_NEW); //Señal para indicar que hay un proceso en NEW
 }
 
-void encolar_proceso_en_ready(t_PCB* pcb) {
+void encolar_proceso_en_READY(t_PCB* pcb) {
     //Encola un proceso en READY
     char* estado_actual = nombre_estado_proceso(pcb); 
     log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_actual, "READY");
+    
+    //Actualizo las metricas de estado y tiempo
+    temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado NEW
     pcb->estado = READY;
+    pcb->ME[READY]++; //Aumento la metrica de estado READY
+    temporal_resume(pcb->MT[READY]); //Inicio el timer de estado READY
+
     pthread_mutex_lock(&mutex_cola_READY); 
     list_add(cola_READY, pcb); //Agrego el PCB a la cola READY
     pthread_mutex_unlock(&mutex_cola_READY); //Desbloqueo el mutex
+
     sem_post(&sem_proceso_en_READY); //Señal para indicar que hay un proceso en READY
     log_debug(logger, "Se agrega el PID %d a la cola READY", pcb->pid);
 }
 
+void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb) {
+    //Encola un proceso en SUSPENDED_READY
+    char* estado_actual = nombre_estado_proceso(pcb); 
+    log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_actual, "SUSPENDED_READY");
+    
+    //Actualizo las metricas de estado y tiempo
+    temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual
+    pcb->estado = SUSPENDED_READY;
+    pcb->ME[SUSPENDED_READY]++; //Aumento la metrica de estado SUSPENDED_READY
+    temporal_resume(pcb->MT[SUSPENDED_READY]); //Inicio el timer de estado SUSPENDED_READY
+
+    pthread_mutex_lock(&mutex_cola_SUSPENDED_READY); 
+    list_add(cola_SUSPENDED_READY, pcb); //Agrego el PCB a la cola SUSPENDED_READY
+    pthread_mutex_unlock(&mutex_cola_SUSPENDED_READY); //Desbloqueo el mutex
+
+    log_debug(logger, "Se agrega el PID %d a la cola SUSPENDED_READY", pcb->pid);
+}
+
+void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb) {
+    //Encola un proceso en SUSPENDED_BLOCKED
+    log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, "BLOCKED", "SUSPENDED_BLOCKED");
+    
+    //Actualizo las metricas de estado y tiempo
+    temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual
+    pcb->estado = SUSPENDED_BLOCKED;
+    pcb->ME[SUSPENDED_BLOCKED]++; //Aumento la metrica de estado SUSPENDED_BLOCKED
+    temporal_resume(pcb->MT[SUSPENDED_BLOCKED]); //Inicio el timer de estado SUSPENDED_BLOCKED
+
+    pthread_mutex_lock(&mutex_cola_SUSPENDED_READY); 
+    list_add(cola_SUSPENDED_BLOCKED, pcb); //Agrego el PCB a la cola SUSPENDED_BLOCKED
+    pthread_mutex_unlock(&mutex_cola_SUSPENDED_READY); //Desbloqueo el mutex
+
+    log_debug(logger, "Se agrega el PID %d a la cola SUSPENDED_BLOCKED", pcb->pid);
+}
+
 void inicializar_proceso(t_PCB* pcb){
     //Inicializa el proceso pasando de NEW a READY. Esta funcion es solo un wrapper para mejorar entendimiento del codigo segun enunciado.
-    encolar_proceso_en_ready(pcb); //Encola el proceso en READY`
+    encolar_proceso_en_READY(pcb); //Encola el proceso en READY`
 }
 
 /*------------- Funciones auxiliares del planificador ------------------*/
 
-void inicializar_semaforos(){ 
-    //FIXME Agregar semaforos segun sea necesario
-    sem_init(&sem_proceso_en_NEW, 0, 0); //Semaforo para cuando haya al menos un proceso en new
-    sem_init(&sem_proceso_en_READY, 0, 0); //Semaforo para cuando haya al menos un proceso en ready
-    sem_init(&sem_proceso_terminado, 0, 0); //Semaforo para cuando haya un proceso terminado
-    sem_init(&sem_memoria_liberada, 0, 0); //Semaforo para cuando haya memoria liberada para iniciar procesos nuevos
-    sem_init(&sem_proceso_finalizado_en_memoria, 0, 0); //Semaforo para cuando se finaliza un proceso en memoria y se libera el PCB asociado
+void crear_hilos_planificador_largo_plazo(){
+    pthread_t hilo_new, hilo_exit;
+
+    pthread_create(&hilo_new, NULL, (void*) iniciar_procesos, NULL);
+    pthread_detach(hilo_new);
+
+    pthread_create(&hilo_exit, NULL, (void*) terminar_procesos, NULL);
+    pthread_detach(hilo_exit);
+
+    log_debug(logger, "Hilos de planificacion largo plazo creado");
+}
+
+bool comparar_pcb_por_size(void* pcb1, void* pcb2) {
+    t_PCB* proceso1 = (t_PCB*) pcb1;
+    t_PCB* proceso2 = (t_PCB*) pcb2;
+    return proceso1->size_proceso < proceso2->size_proceso; //Ordena por size de proceso ascendente
 }
 
 t_PCB* planificar_fifo_largo(){
@@ -75,7 +133,7 @@ t_PCB* planificar_fifo_largo(){
 
 t_PCB* planificar_pmcp_largo(){
     if(!list_is_empty(cola_NEW)){
-        //TODO Ordenar cola READY de forma ascendente
+        list_sort(cola_NEW, (void*) comparar_pcb_por_size); //Ordena la cola NEW por size de proceso ascendente
         pthread_mutex_lock(&mutex_cola_NEW);
         t_PCB* pcb = list_remove(cola_NEW, 0); //Saco el primer PCB (proceso mas chico despues de ordenar)
         pthread_mutex_unlock(&mutex_cola_NEW);
@@ -133,8 +191,13 @@ void eliminar_proceso(int pid){
     pthread_mutex_lock(&mutex_lista_PCB); 
     t_PCB* pcb = list_remove_by_condition(lista_PCB,_buscar_pcb); //elimino el PCB de la lista de procesos
     pthread_mutex_unlock(&mutex_lista_PCB);
-    
-    log_debug(logger, "Se ha eliminado el proceso <%d> de la lista de procesos activos",pcb->pid);
+
+    for(int i = 0; i < 7; i++) { //Libero los timers de estado
+        temporal_destroy(pcb->MT[i]);
+    }
+
+    free(pcb);
+    log_debug(logger, "Se ha eliminado el proceso <%d> de la lista de procesos activos y se libero su PCB",pcb->pid);
 }
 
 void encolar_proceso_terminado(t_PCB* pcb){
@@ -142,6 +205,11 @@ void encolar_proceso_terminado(t_PCB* pcb){
     pthread_mutex_lock(&mutex_proceso_terminado);
     list_add(cola_EXIT, pcb); //Agrego el PCB a la cola EXIT
     pthread_mutex_unlock(&mutex_proceso_terminado);
+    temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual
+    pcb->estado = EXIT;
+    temporal_resume(pcb->MT[EXIT]); //Inicio el timer de estado EXIT
+    pcb->ME[EXIT]++; //Aumento la metrica de estado EXIT
+
     sem_post(&sem_proceso_terminado); //Señal para indicar que hay un proceso terminado
     log_debug(logger, "Se ha encolado el proceso <%d> en la cola EXIT",pcb->pid);
 }
@@ -160,25 +228,22 @@ void iniciar_procesos(){
             pthread_mutex_lock(&mutex_cola_SUSPENDED_READY);
             pcb = list_remove(cola_SUSPENDED_READY, 0); 
             pthread_mutex_unlock(&mutex_cola_SUSPENDED_READY);
-            //log_debug(logger, "Se ha reanudado el proceso con PID %d desde SUSPENDED_READY", pcb->pid);
+            temporal_stop(pcb->MT[SUSPENDED_READY]);
+            log_debug(logger, "Se ha reanudado el proceso con PID %d desde SUSPENDED_READY", pcb->pid);
             
         }else {
             //Si la cola SUSP_READY esta vacia, se inicializan procesos de cola_NEW segun el algoritmo de largo plazo
-            switch(valores_kernel.algoritmo_largo_plazo){
-                case FIFO:
-                    pcb = planificar_fifo_largo(); 
-                    break;
-                case PMCP:
-                    pcb = planificar_fifo_largo(); 
-                    break;
-                default:
-                    log_error(logger, "Algoritmo de planificacion largo plazo no valido");
-                    break;
+            
+            if(strcmp(valores_kernel.algoritmo_largo_plazo, "FIFO")){
+                pcb = planificar_fifo_largo(); 
+            }else{
+                pcb = planificar_pmcp_largo(); 
             }
         }
+
         if(solicitar_creacion_proceso_a_memoria(pcb->pid, pcb->size_proceso) == -1){ 
             
-            if(valores_kernel.algoritmo_largo_plazo == PMCP){ 
+            if(strcmp(valores_kernel.algoritmo_largo_plazo, "PMCP")){ 
                 encolar_proceso_en_NEW(pcb); //Si no hay espacio, se encola el proceso de nuevo
                 continue; //Reinicio ciclo while para intentar con el siguiente proceso
             }
@@ -207,12 +272,12 @@ void terminar_procesos(){
         t_PCB* pcb = list_remove(cola_EXIT, 0);
         pthread_mutex_unlock(&mutex_proceso_terminado);
 
-        eliminar_proceso(pcb->pid); //Elimina el proceso de la lista de procesos activos
+        temporal_stop(pcb->MT[EXIT]); 
 
         log_info(logger, "## (<%d>) - Métricas de estado: NEW (%d) (%f), READY (%d) (%f), EXEC (%d) (%f), BLOCKED (%d) (%f), SUSPENDED BLOCKED (%d) (%f), SUSPENDED READY (%d) (%f)",pcb->pid,pcb->ME[0],pcb->MT[0],pcb->ME[1],pcb->MT[1],pcb->ME[2],pcb->MT[2],pcb->ME[3],pcb->MT[3],pcb->ME[4],pcb->MT[4],pcb->ME[5],pcb->MT[5],pcb->ME[6],pcb->MT[6]);
         log_info(logger, "## (<%d>) - Finaliza el proceso", pcb->pid);
-
-        free(pcb);
+        
+        eliminar_proceso(pcb->pid); //Elimina el proceso de la lista de procesos activos y libera el PCB con sus variables dinamicas
         
         sem_post(&sem_memoria_liberada); //Señal para indicar que se libero memoria y puede inicializarse un nuevo proceso
         log_debug(logger, "Memoria liberada para nuevos procesos");
@@ -220,16 +285,5 @@ void terminar_procesos(){
 
 }
 
-void crear_hilos_planificador_largo_plazo(){
-    pthread_t hilo_new, hilo_exit;
-
-    pthread_create(&hilo_new, NULL, (void*) iniciar_procesos, NULL);
-    pthread_detach(hilo_new);
-
-    pthread_create(&hilo_exit, NULL, (void*) terminar_procesos, NULL);
-    pthread_detach(hilo_exit);
-
-    log_debug(logger, "Hilos de planificacion largo plazo creado");
-}
 
 

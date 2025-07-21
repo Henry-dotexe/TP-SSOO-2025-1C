@@ -27,10 +27,9 @@ int main(int argc, char* argv[]) {
     crear_hilos_escucha_cpu(); //Se crean los hilos de escucha de CPU por dispatch e interrupt
     crear_hilo_escucha_io(); //Se crea el hilo de escucha de IO
 
-    //inicializar_semaforos();
     crear_hilo_planificador_corto_plazo();
+    getchar(); //Espero ingreso de Enter para iniciar el planificador de largo plazo
     crear_hilos_planificador_largo_plazo(); 
-    
     
     /* Fin de programa */
     destruir_listas();
@@ -41,7 +40,7 @@ int main(int argc, char* argv[]) {
 }
 
 void inicializar_estructuras() {
-    //FIXME Completar inicializacion de estructuras segun avance desarrollo
+    //FIXME Completar inicializacion segun avance desarrollo
     lista_cpu_activas = list_create();
     lista_io_activas = list_create(); 
     lista_PCB = list_create();
@@ -52,6 +51,15 @@ void inicializar_estructuras() {
     cola_SUSPENDED_READY = list_create();
     nro_procesos = 0;
 
+}
+
+void inicializar_semaforos(){ 
+    //FIXME Completar segun avance desarrollo
+    sem_init(&sem_proceso_en_NEW, 0, 0); //Semaforo para cuando haya al menos un proceso en new
+    sem_init(&sem_proceso_en_READY, 0, 0); //Semaforo para cuando haya al menos un proceso en ready
+    sem_init(&sem_proceso_terminado, 0, 0); //Semaforo para cuando haya un proceso terminado
+    sem_init(&sem_memoria_liberada, 0, 0); //Semaforo para cuando haya memoria liberada para iniciar procesos nuevos
+    sem_init(&sem_proceso_finalizado_en_memoria, 0, 0); //Semaforo para cuando se finaliza un proceso en memoria y se libera el PCB asociado
 }
 
 void cargar_configuracion(char* path) { 

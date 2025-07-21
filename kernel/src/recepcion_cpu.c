@@ -91,7 +91,7 @@ static void atender_CPU(void* arg){
                     }
                     proceso_recibido->program_counter = program_counter; //Actualizo contexto
                     log_info(logger, "## (<%d>) finalizó IO y pasa a READY", proceso_recibido->pid, nombre_dispositivo);
-                    encolar_proceso_en_ready(proceso_recibido);
+                    encolar_proceso_en_READY(proceso_recibido);
                 }
 
                 break;

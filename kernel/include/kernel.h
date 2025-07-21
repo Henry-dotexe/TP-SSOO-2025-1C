@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
+#include <commons/temporal.h>
 #include "planificadores.h"
 #include "declaraciones.h"
 typedef struct
@@ -37,7 +38,7 @@ typedef struct t_PCB{
     int program_counter;
     t_estado_proceso estado; //Estado del proceso
     int ME[7]; //Metricas de estado: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
-    float MT[7];// Metricas de tiempo por estado. Estados: del proceso
+    t_temporal* MT[7];// Metricas de tiempo por estado. Estados: del proceso: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
     int size_proceso; // Size del proceso en bytes. Se usa para algoritmo PMCP y conexiones con memoria
 }t_PCB;
 
