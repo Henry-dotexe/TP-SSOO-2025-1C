@@ -2,11 +2,11 @@
 
 int main(int argc, char* argv[]) {
 
-    char* nombre_dispositivo = argv[0];
     if (argc > 1) { // Chequeo cantidad de argumentos
         printf("Numero de argumentos incorrecto. Se esperaba 1, se recibieron %d\n", argc);
         return EXIT_FAILURE;
     }
+    char* nombre_dispositivo = argv[0];
     //------------------------------ INICIO ----------------------------//
     cargar_configuracion("../io.config");
     logger = iniciar_logger("../log_io.log", "Modulo IO", valores_io.log_level);
@@ -19,7 +19,9 @@ int main(int argc, char* argv[]) {
 
     //Atencion de pedidos del Kernel
     atender_peticiones_kernel();
-
+    //Mensaje de desconexion
+    op_code desconexion = IO_DESCONECTADA;
+    send(fd_kernel, &desconexion, sizeof(op_code), 0); //Envio mensaje de desconexion al kernel
     /* Fin de programa */
     int conexiones[] = {fd_kernel, -1}; // Agregar -1 como valor sentinel
 	terminar_programa(conexiones, logger, config);
@@ -50,7 +52,7 @@ void atender_peticiones_kernel() {
         }
 
         log_info(logger, "## PID: %d - Inicio de IO - Tiempo: %d", peticion.pid, peticion.tiempo_io);
-        sleep(peticion.tiempo_io); // simula la operación
+        usleep(peticion.tiempo_io*1000); // Simula la operación IO. *1000 porque recibe microsegundos
 
         int respuesta = IO_TERMINADA; // Respuesta de IO terminada
         send(fd_kernel, &respuesta, sizeof(int), 0);

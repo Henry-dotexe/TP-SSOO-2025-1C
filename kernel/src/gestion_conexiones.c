@@ -101,7 +101,7 @@ void *aceptar_io(void* _){
         recibir_handshake(fd_client_io, logger);
         //Recibo el id de IO para identificarla
         char nombre_dispositivo[64];
-        recv(socket, nombre_dispositivo, sizeof(nombre_dispositivo), MSG_WAITALL);
+        recv(socket, *nombre_dispositivo, sizeof(nombre_dispositivo), MSG_WAITALL);
         
         //Creacion de la estructura de IO
         io_conexion_t* io = crear_io();
@@ -116,38 +116,58 @@ void *aceptar_io(void* _){
 }
 
 io_conexion_t* crear_io(){
-    io_conexion_t* io = malloc(sizeof(io_conexion_t)); //TODO Duda: Se puede desconectar un IO a mitad de la ejecucion? En tal caso debe haber logica para liberar estructuras estas estructuras. 
+    io_conexion_t* io = malloc(sizeof(io_conexion_t)); 
     io->socket = -1;
-    io->cola_io = queue_create(); //Creo la cola de espera del IO
+    io->cola_io = queue_create(); //Cola de procesos esperando por el dispositivo
     io->estado = IO_LIBRE;
-    io->pid_ejecutando = -1; //Seteo el PID del proceso que esta usando el IO a 0 (ninguno)
+    io->pid_ejecutando = -1; //-1 para ningun proceso ejecutandose
+    io->hilo_atencion = 0; //Hilo de atencion no creado
+
     return io;
 }
 
 void atender_io(void* arg){
+    int respuesta;
+    t_peticion_io peticion;
     io_conexion_t* io = (io_conexion_t*) arg;
     log_debug(logger, "Atendiendo IO %s", io->nombre);
     
     while(1) {
-        //Primero chequeo si hay peticiones en la cola de espera
-        if(!queue_is_empty(io->cola_io)) { //Si la cola de espera tiene elementos se desbloquea el primer PCB de la cola
-            //mutex
-            t_peticion_io peticion = queue_pop(io->cola_io); //Desencolar el primer PCB de la cola
-            //mutex
-            
+        
+        if(!queue_is_empty(io->cola_io)) { //Si hay peticiones en la cola se procesa la primera
+            peticion = queue_pop(io->cola_io);
+            io->estado = IO_OCUPADA;
+            io->pid_ejecutando = peticion.pid; 
             send(dispositivo_io->socket, &peticion, sizeof(t_peticion_io), 0); //Envio la peticion al dispositivo IO
-        }
-        //Recibo respuesta del IO (debe ser IO_TERMINADA si termino de ejecutar alguna peticion)
-        int respuesta;
-        recv(io->socket, &respuesta, sizeof(int), MSG_WAITALL); //Espera por peticiones
-        if(respuesta == IO_TERMINADA) {
-            log_info(logger, "## PID: %d - Fin de IO", peticion.pid);
-            desbloquear_proceso(peticion.pid); //Desbloqueo el proceso en la cola de bloqueados
-            t_PCB* pcb = buscar_PCB(peticion.pid); //Busco el PCB del proceso que termino de usar el IO
-            list_add(cola_READY, pcb); //Agrego el PCB a la cola de ready
+            int bytes_recibidos = recv(io->socket, &respuesta, sizeof(int), MSG_WAITALL); //Recibo respuesta del IO (debe ser IO_TERMINADA si termino de ejecutar alguna peticion)
+            if(bytes_recibidos <= 0) {
+                log_error(logger, "Desconexion del dispositivo IO %s", io->nombre);
+                respuesta = IO_DESCONECTADA;
+            }
         }else{
-            //TODO Completar logica de atencion de IO
+            respuesta = -1; //Reinicio valor de respuesta
         }
+
+        switch(respuesta) {
+
+            case IO_TERMINADA:
+                log_info(logger, "## (<%d>) finalizó IO y pasa a READY", peticion.pid);
+                desbloquear_proceso(peticion.pid); //Desbloqueo el proceso en la cola de bloqueados
+                io->estado = IO_LIBRE;
+                io->pid_ejecutando = -1; //Seteo el PID del proceso que esta usando el IO a -1 (ninguno)
+                break;
+            case IO_DESCONECTADA:
+            eliminar_dispositivo_io(io); //Elimina el IO de la lista de IO activas
+            log_debug(logger, "Se elimino el dispositivo IO %s de la lista de dispositivos", io->nombre);
+                return; //Salir del bucle si el dispositivo se desconecta
+            case -1:
+                //No hay peticiones en la cola, se espera a que llegue una nueva
+                break;
+            default:
+                log_error(logger, "Respuesta desconocida del dispositivo IO %s: %d", io->nombre, respuesta);
+                break;
+        }
+        
     }
 
 }
@@ -170,4 +190,44 @@ io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo) {
     return dispositivo_io;
 }
 
+void eliminar_dispositivo_io(io_conexion_t* io) {
+    //Elimina un dispositivo IO de la lista de IO activas y libera memoria
+    bool mismo_nombre(void* elemento) {
+        io_conexion_t* otro_io = (io_conexion_t*) elemento;
+        return strcmp(otro_io->nombre, io->nombre) == 0;
+    };
+     list_remove_and_destroy_by_condition(lista_io_activas, mismo_nombre, (void*) destruir_io); //Elimina el IO de la lista y libera memoria
+}
 
+void destruir_io(void* elemento) {
+    io_conexion_t* io = (io_conexion_t*) elemento;
+    close(io->socket);
+    free(io->nombre);
+    queue_destroy_and_destroy_elements(io->cola_io, free);
+    free(io);
+}
+
+/* Memoria */
+
+void solicitar_memory_dump(t_PCB* pcb) {
+    int respuesta_dump = 0;
+    fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
+    t_paquete* paquete = crear_paquete(HACER_DUMP);
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int)); //Agrego el PID del proceso al paquete
+    enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
+    eliminar_paquete(paquete); //Libero el paquete
+    bloquear_proceso(pcb);
+    
+    int bytes_recibidos = recv(fd_memoria, &respuesta_dump, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria sobre el dump del proceso
+    if(bytes_recibidos <= 0) {
+        log_error(logger, "Error al recibir respuesta de memoria para el dump del proceso <%d>", pcb->pid);
+        respuesta_dump = 0; //Si hubo error, se considera que no se pudo hacer el dump
+    }
+    if(respuesta_dump){
+        desbloquear_proceso(pcb); //Desbloqueo el proceso y lo mando a READY
+    }else{
+        encolar_proceso_terminado(pcb);
+        avisar_finalizacion_proceso(proceso_recibido->pid);
+        log_debug(logger, "Se finaliza el proceso <%d> por error de dump", pcb->pid);
+    }
+}

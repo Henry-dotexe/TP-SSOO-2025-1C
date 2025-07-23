@@ -40,6 +40,7 @@ typedef struct t_PCB{
     int ME[7]; //Metricas de estado: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
     t_temporal* MT[7];// Metricas de tiempo por estado. Estados: del proceso: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
     int size_proceso; // Size del proceso en bytes. Se usa para algoritmo PMCP y conexiones con memoria
+    char* nombre_archivo;
 }t_PCB;
 
 //Estructuras para administracion de dispositivos IO y CPU
@@ -62,7 +63,7 @@ typedef struct {
     char* nombre; // Ej: "DISCO"
     int socket;
     t_estado_dispositivo estado;
-    int pid_ejecutando; //PID del proceso que esta usando el IO. Si es 0 es porque no hay ningun proceso usando el IO
+    int pid_ejecutando; //PID del proceso que esta usando el IO. Si es -1 es porque no hay ningun proceso usando el IO
     t_queue* cola_io; //Cola de peticiones de IO. Contiene los procesos que estan esperando por el IO junto al tiempo solicitado
     pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia IO
 } io_conexion_t;
@@ -85,7 +86,9 @@ void* aceptar_io(void* _); //Funcion para hilo que escucha el socket de IO
 io_conexion_t* crear_io(); //Busca un IO en la lista de IO activas. Si no existe, la crea. Retorna el IO encontrado o creado.
 void crear_hilo_atencion_io(io_conexion_t* io); //Recibe IO creada y crea hilo para atenderla
 void atender_io(void* arg); //Contiene la logica para atender a un dispositivo IO y manejar su cola de bloqueados
-io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo); //Busca un IO por nombre en la lista de IO activas. Si existe lo retornar, si no existe retorna NULL
+io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo); //Busca un IO por nombre en la lista de IO activas. Si existe lo retorna, si no existe retorna NULL
+void eliminar_dispositivo_io(io_conexion_t* io); //Elimina un dispositivo IO de la lista de IO activas y libera memoria
+void destruir_io(void* elemento); //Destruye un dispositivo IO y libera memoria
 
 //Conexion con CPU
 void* aceptar_dispatch(void* _); //Funcion para hilo que escucha el socket de dispatch
@@ -95,7 +98,9 @@ void registrar_cpu(cpu_conexion_t* cpu); //Marca la CPU como registrada si tiene
 void crear_hilo_atencion_cpu(cpu_conexion_t* cpu); //Recibe CPU creada y crea hilo para atenderla
 static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
 const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
-//buscar_cpu_libre() es una funcion de plani corto plazo
+
+//Conexion con Memoria
+void solicitar_memory_dump(t_PCB* pcb); //Solicita un dump de memoria a
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 

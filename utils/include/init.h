@@ -43,7 +43,8 @@ typedef enum {
     CPU_DISPATCH, //20
 
     //IO - Kernel
-    IO_TERMINADA
+    IO_TERMINADA,
+    IO_DESCONECTADA
 	
 } op_code;
 

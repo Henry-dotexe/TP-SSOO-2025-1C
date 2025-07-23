@@ -15,7 +15,7 @@ t_PCB* crear_pcb(char* path, int size_proceso){
             temporal_stop(pcb->MT[i]); //Detengo los timers de estado excepto el de NEW
         }
     }
-    //pcb->nombre_archivo = strdup(path); //En caso de necesitar guardar el nombre del archivo
+    pcb->nombre_archivo = strdup(path); //En caso de necesitar guardar el nombre del archivo
     pcb->ME[NEW]++; //Aumento la metrica de estado NEW
     pcb->size_proceso = size_proceso; //Seteo el tamanio del archivo
 
@@ -151,13 +151,14 @@ t_PCB* buscar_PCB(int pid){
     return pcb;
 }
 
-int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso){
+int solicitar_creacion_proceso_a_memoria(t_PCB* pcb){
     //Retorna true si la memoria tiene espacio para el proceso, false si no hay espacio
 
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
-    agregar_a_paquete(paquete, &pid, sizeof(int)); 
-    agregar_a_paquete(paquete, &size_proceso, sizeof(int)); 
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int)); 
+    agregar_a_paquete(paquete, &pcb->size_proceso, sizeof(int)); 
+    agregar_a_paquete(paquete, pcb->nombre_archivo, strlen(pcb->nombre_archivo) + 1); 
     enviar_paquete(paquete, fd_memoria); 
     eliminar_paquete(paquete); 
 
@@ -240,9 +241,7 @@ void iniciar_procesos(){
                 pcb = planificar_pmcp_largo(); 
             }
         }
-
-        if(solicitar_creacion_proceso_a_memoria(pcb->pid, pcb->size_proceso) == -1){ 
-            
+        if(solicitar_creacion_proceso_a_memoria(pcb) < 0){ 
             if(strcmp(valores_kernel.algoritmo_largo_plazo, "PMCP")){ 
                 encolar_proceso_en_NEW(pcb); //Si no hay espacio, se encola el proceso de nuevo
                 continue; //Reinicio ciclo while para intentar con el siguiente proceso
@@ -251,6 +250,13 @@ void iniciar_procesos(){
             log_debug(logger, "Inicializacion de procesos detenida por memoria insuficiente");
             sem_wait(&sem_memoria_liberada); //Espera a que termine un proceso y se libere memoria
             log_debug(logger, "Reanudando inicializacion de procesos");
+            
+            while(solicitar_creacion_proceso_a_memoria(pcb) < 0){ //si aun no hay espacio, vuelve a esperar a que se libere memoria y sigue intentando hasta que haya espacio para el proceso
+                log_debug(logger, "Inicializacion de procesos detenida por memoria insuficiente");
+                sem_wait(&sem_memoria_liberada); 
+                log_debug(logger, "Reanudando inicializacion de procesos");
+            }
+            
         }
         
         inicializar_proceso(pcb); //Paso a ready el proceso cuando hay espacio en memoria

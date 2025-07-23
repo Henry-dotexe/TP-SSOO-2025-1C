@@ -26,7 +26,7 @@ void encolar_proceso_en_NEW(t_PCB* pcb);
 //Crea PCB en NEW y lo encola
 void crear_proceso_en_NEW(char* path, int size_proceso);
 //Consulta si hay espacio en memoria para crear un proceso. Retorna -1 si no hay espacio o 1 si se pudo crear el proceso
-int solicitar_creacion_proceso_a_memoria(int pid, int size_proceso); 
+int solicitar_creacion_proceso_a_memoria(t_PCB* pcb); 
 
 //Obtiene el PCB a partir del PID
 t_PCB* buscar_PCB(int pid);
@@ -34,9 +34,9 @@ t_PCB* buscar_PCB(int pid);
 bool comparar_pcb_por_size(void* pcb1, void* pcb2);
 //Inicializa procesos (NEW->READY) mediante comunicacion con memoria
 void inicializar_proceso(t_PCB* pcb); 
-//Bloquea el proceso en la cola de bloqueados
+//Bloquea el proceso en la cola BLOCKED
 void bloquear_proceso(t_PCB* pcb, char* dispositivo_io);
-//Desbloquea el proceso y encola en READY
+//Desbloquea el proceso BLOCKED y encola en READY. Si el proceso estaba en SUSPENDED_BLOCKED, lo mueve a SUSPENDED_READY
 void desbloquear_proceso(int pid); 
 
 /* Finalizacion de procesos */

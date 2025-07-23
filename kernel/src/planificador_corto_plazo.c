@@ -79,15 +79,23 @@ void desbloquear_proceso(int pid){
         t_PCB* pcb = (t_PCB*) ptr;
         return pcb->pid == pid;
     };
+    t_PCB* pcb = buscar_PCB(pid); //Busco el PCB por PID
+    if(pcb->estado != SUSPENDED_BLOCKED) {
+        log_debug(logger, "El proceso se desencola de SUSPENDED_READY");
+        pthread_mutex_lock(&mutex_cola_SUSPENDED_BLOCKED);
+        list_remove_by_condition(cola_SUSPENDED_BLOCKED, _buscar_pcb);
+        pthread_mutex_unlock(&mutex_cola_SUSPENDED_BLOCKED);
+        encolar_proceso_en_SUSPENDED_READY(pcb); //Encola el proceso en SUSPENDED_READY
+        return; //Si el proceso no esta en estado BLOCKED, no se puede desbloquear
+    }else{
+        pthread_mutex_lock(&mutex_cola_BLOCKED); 
+        t_PCB* pcb_desbloqueado = list_remove_by_condition(cola_BLOCKED,_buscar_pcb);
+        pthread_mutex_unlock(&mutex_cola_BLOCKED);
     
-    pthread_mutex_lock(&mutex_cola_BLOCKED); 
-    t_PCB* pcb = list_remove_by_condition(cola_BLOCKED,_buscar_pcb);
-    pthread_mutex_unlock(&mutex_cola_BLOCKED);
-
-    encolar_proceso_en_READY(pcb); //Encola el proceso en READY
-
-    log_debug(logger,"Se ha desbloqueado el proceso con ID:%d",pcb->pid);
-    //Opcional retornar el pcb.
+        encolar_proceso_en_READY(pcb_desbloqueado); //Encola el proceso en READY
+    
+        log_debug(logger,"Se ha desbloqueado el proceso con ID:%d",pcb->pid);
+    }
 }
 
 //Planificadores

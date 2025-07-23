@@ -39,21 +39,13 @@ static void atender_CPU(void* arg){
 
             case DUMP_MEMORY:
                 int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
-                int respuesta_dump = 0;
-                bloquear_proceso(proceso_recibido);
-                //TODO Pedir dump a memoria
-                //Esperar confirmacion de dump
-                if(respuesta_dump){
-                    desbloquear_proceso(proceso_recibido); //Desbloqueo el proceso y lo mando a READY
-                }else{
-                    encolar_proceso_terminado(proceso_recibido);
-                    avisar_finalizacion_proceso(proceso_recibido->pid);
-                    log_debug(logger, "Se finaliza el proceso <%d> por error de dump", proceso_recibido->pid);
-                }
+                proceso_recibido->program_counter = program_counter; //Actualizo contexto del proceso
+                solicitar_memory_dump(proceso_recibido); //Solicito el dump a memoria
+                
                 //Se espera siguiente syscall del CPU
                 break;
 
-            case IO: //TODO Terminar
+            case IO:
                 int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 char* nombre_dispositivo = *(char*)list_get(lista_parametros, 2);
                 int tiempo_IO = *(int*)list_get(lista_parametros, 3);
@@ -63,7 +55,7 @@ static void atender_CPU(void* arg){
                     log_error(logger, "El dispositivo IO %s no existe", nombre_dispositivo);
                     encolar_proceso_terminado(proceso_recibido);
                     avisar_finalizacion_proceso(proceso_recibido->pid);
-                    log_debug(logger, "Se finaliza el proceso <%d> por error de dump", proceso_recibido->pid);
+                    log_debug(logger, "Se finaliza el proceso <%d> por inexistencia del dispositivo solicitado", proceso_recibido->pid);
                 }else{
                     log_debug(logger, "El dispositivo IO %s existe", nombre_dispositivo);
                     
@@ -71,29 +63,13 @@ static void atender_CPU(void* arg){
                     t_peticion_io peticion_io;
                     peticion_io.pid = pid_recibido;
                     peticion_io.tiempo_io = tiempo_IO;
-                    
-                    if(dispositivo_io->pid_ejecutando == 0) { //Si el IO no tiene ningun proceso ejecutandose
-                        //mutex
-                        dispositivo_io->pid_ejecutando = pid_recibido; //Seteo el PID del proceso que esta usando el IO
-                        //mutex
-                        
-                        send(dispositivo_io->socket, &peticion_io, sizeof(t_peticion_io), 0); //Envio la peticion al IO
-                        log_debug(logger, "Se envia peticion de IO de PID %d al dispositivo %s ", pid_recibido, nombre_dispositivo);
-                    }else{
-                        log_debug(logger, "El dispositivo IO %s esta ocupado por el PID %d", nombre_dispositivo, dispositivo_io->pid_ejecutando);
+                    queue_push(dispositivo_io->cola_io, &peticion_io); //Agrego la peticion a la cola de espera
+                    bloquear_proceso(proceso_recibido, nombre_dispositivo); //Bloqueo el proceso independientemente del estado del dispositivo (cuando se libere y le toque, este proceso ejecutara el IO y sera desbloqueado)
+                    proceso_recibido->program_counter = program_counter; //Actualizo contexto del proceso
 
-                        //mutex
-                        queue_push(dispositivo_io->cola_io, peticion_io); //Agrego la peticion a la cola de espera
-                        //mutex
-
-                        bloquear_proceso(proceso_recibido); //Bloqueo el proceso en la cola de bloqueados
-                        log_debug(logger, "Se agrega el PID %d a la cola de espera del dispositivo IO %s", pid_recibido, nombre_dispositivo);
-                    }
-                    proceso_recibido->program_counter = program_counter; //Actualizo contexto
-                    log_info(logger, "## (<%d>) finalizó IO y pasa a READY", proceso_recibido->pid, nombre_dispositivo);
-                    encolar_proceso_en_READY(proceso_recibido);
+                    log_debug(logger, "Se envia peticion de IO de PID %d al dispositivo %s ", pid_recibido, nombre_dispositivo);
                 }
-
+                //Se espera siguiente syscall del CPU
                 break;
 
             case -1:
