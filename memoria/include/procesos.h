@@ -16,12 +16,12 @@ typedef struct
 
 typedef struct
 {
-    int pid;
-    int tamanio;
+    int         pid;
+    int         tamanio;
     const char* nombre_archivo;
-    t_list* instrucciones;
-    t_metricas metricas;
-    t_list* marcos_ocupados;
+    t_list*     instrucciones;
+    t_metricas  metricas;
+    t_list*     marcos_ocupados;
 }t_proceso;
 
 typedef struct
@@ -33,40 +33,38 @@ typedef struct
 t_instruccion;
 
 /*------------------- FUNCIONES GENERALES ---------------------*/
-FILE* abrir_archivo(const char* nombre_archivo);
-void procesar_archivo(const char* nombre_archivo, t_list* lista_instrucciones);
-void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tabla);
-void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco);
-void suspender_proceso(t_proceso* proceso, t_bitarray* bitmap);
-void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marcos);
+t_proceso*  inicializar_proceso(int pid, int tamanio, const char* nombre_archivo); //TODO: sería una buena idea hacer una lista de procesos? para buscarlos por conexión a CPU. 
+FILE*       abrir_archivo(const char* nombre_archivo);
+void        procesar_archivo(const char* nombre_archivo, t_list* lista_instrucciones);
+void        asignar_memoria (t_proceso* proceso);
+void        asignar_marco(t_proceso* proceso, t_list* tabla, int marco);
+void        suspender_proceso(t_proceso* proceso);
+void        liberar_memoria(t_proceso* proceso, t_list* tabla);
 
 /*------------------- FUNCIONES AUXILIARES ---------------------*/
 
-int cambiar_memoria_disponible(int cantidad);
+int  cambiar_memoria_disponible(int cantidad);
+bool comparar_pids(const void* a, const void* b); // Para ordenar la lista de procesos por PID
 
 /*------------------- FUNCIONES SWAP ---------------------*/
 int escribir_swap(t_proceso* proceso);
-int escribir_marco_swap(const char* path_swapfile, const void *puntero_memoria, size_t tamanio_escritura);
+int escribir_marco_swap(const void *puntero_memoria);
 
 /*------------------ FUNCIONES A DESARROLLAR ----------------*/ //TODO: Desarrollar
 
-int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccion_logica);
-char* lectura_memoria(t_proceso* proceso, int direccion_fisica);
-char* escritura_memoria(t_proceso* proceso, int direccion_fisica, char* escritura);
-void des_suspender_proceso(t_proceso* proceso);
-void finalizar_proceso(t_proceso* proceso);
-void leer_pagina_completa();
-void actualizar_pagina_completa();
-void memory_dump();
-void manejar_swap();
+int     acceso_tabla_paginas(t_proceso* proceso, t_list* tabla, int* direccion_logica);
+char*   lectura_memoria(t_proceso* proceso, void* direccion_fisica, int tamanio);
+char*   escritura_memoria(t_proceso* proceso, void* direccion_fisica, void* pagina_actualizada, int tamanio);
+char*   leer_pagina_completa(t_proceso* proceso, void* direccion_fisica);
+char*   actualizar_pagina_completa(t_proceso* proceso, void* direccion_fisica, void* pagina_actualizada);
+void    des_suspender_proceso(t_proceso* proceso);
+void    finalizar_proceso(t_proceso* proceso);
+
+void    memory_dump();
+void    manejar_swap();
 
 
 // VARIABLES GLOBALES
-
-extern char*            memoria_usuario;
-extern int              memoria_disponible;
-extern char*            base;
-extern tabla_paginas*   tabla;
 
 
 #endif // PROCESOS_H_

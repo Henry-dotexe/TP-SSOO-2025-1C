@@ -32,11 +32,13 @@ typedef struct
 
 } t_config_memoria;
 
-typedef struct tabla_paginas {
-    void* entrada_siguiente;
+typedef struct t_entrada {
+    t_list* entrada_siguiente;
     int nivel;
     int marco;
-} tabla_paginas;
+} t_entrada;
+
+
 
 
 //FUNCIONES 
@@ -44,8 +46,8 @@ typedef struct tabla_paginas {
     // INICIALIZACION
 
 void cargar_configuracion(char* path);
-t_bitarray* inicializar_bitmap();
-tabla_paginas* crear_tabla_paginacion(int nivel);
+t_bitarray* inicializar_bitmap(int cantidad_bits);
+t_list* crear_tabla_paginacion(int nivel);
 FILE *abrir_swapfile();
 
 
@@ -54,11 +56,21 @@ FILE *abrir_swapfile();
 void destruir_listas();
 
 
-//VARIABLES GLOBALES
+//VARIABLES GLOBALES        
+//  TODO: hay que ponerles mutex a estas variables? tabla_paginacion, bitmap_marcos, bloques_swapfile, memoria_usuario
 
 t_log* logger;
 t_config* config;
 t_config_memoria valores_memoria;
+
+extern int cantidad_total_marcos;
+extern int cantidad_total_bloques;
+extern char* memoria_usuario;
+extern t_bitarray* bitmap_marcos;
+extern t_bitarray* bloques_swapfile;
+extern int memoria_disponible;
+extern t_list* tabla_paginacion;
+extern t_list* lista_procesos;
 
 /* ------------ Semaforos ---------------------*/
 pthread_mutex_t mutex_lista_cpu_activas;

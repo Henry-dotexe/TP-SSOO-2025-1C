@@ -7,7 +7,6 @@
 
 int main(int argc, char* argv[]) {
     /*TODO: IMPORTANTES: 
-        -ordenar este código.    
         -implementar servidor multihilo para cpu (y para kernel?)
         -armar las interacciones con memoria (usar bitarray.h, process.h y memory.h)
         -introducir los logs necesarios
@@ -17,17 +16,19 @@ int main(int argc, char* argv[]) {
     logger = iniciar_logger("../log_memoria.log", "Modulo MEMORIA", valores_memoria.log_level);
 
     //valores que me facilitan la vida si tengo declarados en algún lado y tengo que ver a donde mover:
-    int total_frames    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;
-                        
+    int cantidad_total_marcos    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;
+    int cantidad_total_bloques   =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;                    
 
-    char*           memoria_usuario     = malloc(valores_memoria.tam_memoria);
-    t_bitarray      *marcos             = inicializar_bitmap();
-    tabla_paginas   *tabla_paginacion   = crear_tabla_paginacion(1);
+    void*           memoria_usuario     = malloc(valores_memoria.tam_memoria);
+    t_bitarray      *bitmap_marcos      = inicializar_bitmap(cantidad_total_marcos);
+    t_list          *tabla_paginacion   = crear_tabla_paginacion(1);
+    t_list          *lista_procesos     = list_create(); // Lista de procesos que se van creando y eliminando
     FILE            *swapfile           = abrir_swapfile();
+    t_bitarray      *bloques_swapfile   = inicializar_bitmap(cantidad_total_bloques);
 
     //VARIABLES UTILES
 
-    base                = memoria_usuario;
+
     memoria_disponible  = valores_memoria.tam_memoria;
 
     lista_cpu_activas = list_create();
@@ -76,33 +77,33 @@ void cargar_configuracion(char* path) {
 }
 
 
-tabla_paginas* crear_tabla_paginacion(int nivel_actual){
+t_list* crear_tabla_paginacion(int nivel_actual) {
     int cantidad_entradas   = valores_memoria.entradas_por_tabla;
     int cantidad_niveles    = valores_memoria.cantidad_niveles;
-    
-    tabla_paginas* tabla = malloc(cantidad_entradas * sizeof(tabla_paginas));
-    if (!tabla) return NULL;
-    tabla.nivel = nivel_actual;
 
-    if (tabla->nivel < cantidad_niveles){
-        for (int i = 0; i < cantidad_entradas; i++){
-            tabla[i].entrada_siguiente = (void*)crear_tabla_paginacion(nivel_actual + 1);
+    t_list* tabla = list_create();
+    for(int i = 0; i < cantidad_entradas; i++){
+        t_entrada* entrada = malloc(sizeof(t_entrada));
+        entrada->nivel = nivel_actual;
+        entrada->marco = -1; //-1 es que no tiene marco asignado
+        
+        if (nivel_actual < cantidad_niveles) {
+            entrada->entrada_siguiente = list_create();
+            list_add(entrada->entrada_siguiente, crear_tabla_paginacion(nivel_actual +1)); // Se inicializa la lista de entradas siguientes
+        } //Se crea la lista a la que apuntaria la entrada
+        else {
+            entrada->entrada_siguiente = NULL; // No hay más niveles, las entradas finales no tienen siguiente. 
         }
-    } 
-    else {
-        for (int i = 0; i < cantidad_entradas; i++){
-            tabla[i].entrada_siguiente = NULL; // No hay más niveles, las entradas finales no tienen siguiente
-            tabla[i].marco = -1; // Inicialmente sin marco asignado;
-        } 
+        list_add(tabla,entrada); //Se agrega la entrada a la tabla
     }
+    return tabla;
 }
 
-t_bitarray *inicializar_bitmap() {
-    int cantidad_marcos = valores_memoria.tam_memoria / valores_memoria.tam_pagina;
-    int espacio_total_bitmap = (cantidad_marcos + 7) / 8;
-    char* bitmap_marcos         =   malloc(espacio_total_bitmap);
-    memset(bitmap_marcos, 0, espacio_total_bitmap); 
-    return bitarray_create_with_mode(bitmap_marcos, cantidad_marcos, LSB_FIRST);
+t_bitarray *inicializar_bitmap(int cantidad_bits) {
+    int espacio_total_bitmap = (cantidad_bits + 7) / 8;
+    char* bitmap         =   malloc(espacio_total_bitmap);
+    memset(bitmap, 0, espacio_total_bitmap); 
+    return bitarray_create_with_mode(bitmap, espacio_total_bitmap, LSB_FIRST);
 }
 // Falta inicializar el swapfile
 

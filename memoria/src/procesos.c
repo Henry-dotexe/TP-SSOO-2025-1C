@@ -20,7 +20,9 @@ t_proceso* inicializar_proceso(int pid, int tamanio, const char* nombre_archivo)
         .escrituras_de_memoria = 0
     };
     proceso->marcos_ocupados = list_create();
+    asignar_memoria(proceso);
     
+    list_add_sorted(lista_procesos, proceso, (void*)comparar_pids); // Agregar el proceso a la lista de procesos ordenada por PID
     log_info(logger, "## PID: <%d> - Proceso Creado - Tamaño: <%d>", pid, tamanio);
 
     return proceso;
@@ -77,23 +79,22 @@ void procesar_archivo(const char* nombre_archivo, t_list* lista_instrucciones) {
     fclose(archivo);
 }
 
-
-void asignar_memoria (t_proceso* proceso, t_bitarray* marcos, tabla_paginas* tabla) {
+void asignar_memoria (t_proceso* proceso) {
     int marcos_necesarios = (proceso->tamanio + valores_memoria.tam_pagina - 1) / valores_memoria.tam_pagina;
     for (int i = 0; i < marcos_necesarios; i++) {
         for (int j = 0; j < valores_memoria.tam_memoria / valores_memoria.tam_pagina; j++) {
-            if (bitarray_test_bit(marcos, j) == 0) {
-                asignar_marco(proceso, tabla, j);
-                bitarray_set_bit(marcos, j);
+            if (bitarray_test_bit(bitmap_marcos, j) == 0) {
+                asignar_marco(proceso, tabla_paginacion, j);
+                bitarray_set_bit(bitmap_marcos, j);
                 
             }
         }
     }
 }   
 
-void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
+void asignar_marco(t_proceso* proceso, t_list* tabla, int marco) {
     for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
-        tabla_paginas* tabla_a_evaluar = &tabla[i];
+        t_entrada* tabla_a_evaluar = list_get(tabla, i);
         if (tabla_a_evaluar->nivel == valores_memoria.cantidad_niveles && tabla_a_evaluar->marco == -1) {
 
             tabla_a_evaluar->marco = marco;
@@ -103,7 +104,7 @@ void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
             
         }
         else if (tabla_a_evaluar->nivel < valores_memoria.cantidad_niveles) {
-            asignar_marco(proceso, (tabla_paginas*)tabla_a_evaluar->entrada_siguiente, marco);
+            asignar_marco(proceso, (t_list*)tabla_a_evaluar->entrada_siguiente, marco);
         }
     }
     
@@ -111,24 +112,14 @@ void asignar_marco(t_proceso* proceso, tabla_paginas* tabla, int marco) {
 
 }
 
-void suspender_proceso(t_proceso* proceso, t_bitarray* bitmap) {
-    escribir_swap(proceso);
-    liberar_memoria(proceso, tabla, bitmap);
-    proceso->metricas.bajadas_a_swap++;
-}
-
-void des_suspender_proceso(t_proceso* proceso) {
-    
-}
-
-void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marcos){
+void liberar_memoria(t_proceso* proceso, t_list* tabla){
     while (!list_is_empty(proceso->marcos_ocupados)) {
 
     
         for(int i = 0; i < valores_memoria.entradas_por_tabla; i++)
             {
 
-            tabla_paginas* tabla_a_evaluar = &tabla[i];
+            t_entrada* tabla_a_evaluar = list_get(tabla, i);
 
                 if( tabla_a_evaluar->nivel  == valores_memoria.cantidad_niveles) {
                     
@@ -142,19 +133,90 @@ void liberar_memoria(t_proceso* proceso, tabla_paginas* tabla, t_bitarray* marco
                             free(marco_enlazado);
                         }
                         list_remove_and_destroy_element(proceso->marcos_ocupados, tabla_a_evaluar->marco, destruir_marco_enlazado); // Eliminar el marco de la lista de marcos ocupados por el proceso
-                        bitarray_clean_bit(marcos, tabla_a_evaluar->marco);
+                        bitarray_clean_bit(bitmap_marcos, tabla_a_evaluar->marco);
                         tabla_a_evaluar->marco = -1; // Desasignar el marco
                         cambiar_memoria_disponible(1);
                     }
                 }
-                else if (tabla->nivel < valores_memoria.cantidad_niveles) {
-                    liberar_memoria(proceso, (tabla_paginas*)tabla_a_evaluar->entrada_siguiente, marcos);
+                else if (tabla_a_evaluar->nivel < valores_memoria.cantidad_niveles) {
+                    liberar_memoria(proceso, (t_list*)tabla_a_evaluar->entrada_siguiente);
                 }   //  si no es la última tabla, sigo buscando en las tablas de páginas
 
             }
     }
 }
 
+int acceso_tabla_paginas(t_proceso* proceso, t_list* tabla, int* direccion_logica) {
+    for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
+
+        t_entrada* tabla_a_evaluar = list_get(tabla, i);
+
+        if (i == direccion_logica[tabla_a_evaluar->nivel - 1]){
+
+            proceso->metricas.accesos_a_tabla ++;
+            //TODO: incorporar retardo de acceso.
+
+            if (tabla_a_evaluar->nivel == valores_memoria.cantidad_niveles) {
+                return tabla_a_evaluar->marco;
+            }
+
+            return acceso_tabla_paginas(proceso, (t_list*)tabla_a_evaluar->entrada_siguiente, direccion_logica);
+
+        }
+    }
+}
+
+char* lectura_memoria(t_proceso* proceso, void* direccion_fisica, int tamanio) { // una función que llama a leer_pagina_completa debe luego hacer free y apuntar pagina a null.
+    void* pagina = malloc(tamanio);
+    if (!pagina) return NULL; // Si falla la memoria, retorna NULL
+    memcpy(pagina, direccion_fisica, tamanio);
+    log_info(logger, "## PID: <%d> - <Lectura> - Dir. Física: <%d> - Tamaño: <%d>", 
+             proceso->pid, (int)(intptr_t)direccion_fisica, tamanio);
+    proceso->metricas.lecturas_de_memoria++;
+    return pagina;
+}
+
+char* escritura_memoria(t_proceso* proceso, void* direccion_fisica, void* pagina_actualizada, int tamanio) {
+    if (direccion_fisica == NULL || pagina_actualizada == NULL) {
+        perror("Error: dirección física o página actualizada es NULL");
+        return NULL;
+    }
+    memcpy(direccion_fisica, pagina_actualizada, tamanio);
+    free(pagina_actualizada); // Liberar la memoria de la página actualizada
+    pagina_actualizada = NULL; // Asegurarse de que el puntero no apunte a memoria liberada
+    log_info(logger, "## PID: <%d> - <Escritura> - Dir. Física: <%d> - Tamaño: <%d>", 
+             proceso->pid, (int)(intptr_t)direccion_fisica, tamanio);
+    proceso->metricas.escrituras_de_memoria++;
+    return "OK";
+}
+
+char* leer_pagina_completa(t_proceso* proceso, void* direccion_fisica) {
+   lectura_memoria(proceso, direccion_fisica, valores_memoria.tam_pagina);
+}
+
+char* actualizar_pagina_completa(t_proceso* proceso, void* direccion_fisica, void* pagina_actualizada) {
+   escritura_memoria(proceso, direccion_fisica, pagina_actualizada, valores_memoria.tam_pagina);
+}
+
+void finalizar_proceso(t_proceso* proceso) {
+
+    liberar_memoria(proceso, tabla_paginacion);
+
+    list_destroy_and_destroy_elements(proceso->instrucciones, free);
+    list_destroy_and_destroy_elements(proceso->marcos_ocupados, free);
+    
+    log_info(logger, "## PID: <%d> - Proceso Destruido - Métricas - \
+    Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>; \
+    Lec.Mem.: <%d>; Esc.Mem.: <%d>", proceso->pid, proceso->metricas.accesos_a_tabla, \
+    proceso->metricas.instrucciones_solicitadas, proceso->metricas.bajadas_a_swap, \
+    proceso->metricas.subidas_a_memoria, proceso->metricas.lecturas_de_memoria, \
+    proceso->metricas.escrituras_de_memoria);
+
+    free((void*)proceso); //se deberían borrar/liberar las métricas primero?
+
+}
+
+// AUXILIARES
 
 int cambiar_memoria_disponible(int modo){
     if (modo == 1) {
@@ -177,26 +239,34 @@ int cambiar_memoria_disponible(int modo){
     return 0;
 }
 
+bool comparar_pids(const void* a, const void* b) {
+    t_proceso* proceso_a = (t_proceso*)a;
+    t_proceso* proceso_b = (t_proceso*)b;
+    return proceso_a->pid < proceso_b->pid; // Ordenar por PID ascendente
+}
+
+
+//TODO: FUNCIONES A DESARROLLAR
 
 int escribir_swap(t_proceso* proceso) {
     while (!list_is_empty(proceso->marcos_ocupados)){
         int marco_a_desocupar = (int)(intptr_t)list_remove(proceso->marcos_ocupados, 0);
-        const char* base_char = (const char*)base;
+        const char* base_char = (const char*)memoria_usuario;
         const char* puntero = base_char + marco_a_desocupar * valores_memoria.tam_pagina;
-        escribir_marco_swap(valores_memoria.path_swapfile, (const void*)puntero, valores_memoria.tam_pagina);
+        escribir_marco_swap((const void*)puntero);
     }
 
 }
 
-int escribir_marco_swap(const char* path_swapfile, const void *puntero_memoria, size_t tamanio_escritura) {
-    FILE *fp = fopen(path_swapfile, "wb");  // Abrir en modo escritura binaria
+int escribir_marco_swap(const void *puntero_memoria) {
+    FILE *fp = fopen(valores_memoria.path_swapfile, "wb");  // Abrir en modo escritura binaria
     if (!fp) {
         perror("Error abriendo el archivo de swap");
         return -1;
     }
 
-    size_t escritos = fwrite(puntero_memoria, 1, tamanio_escritura, fp);
-    if (escritos != tamanio_escritura) {
+    size_t escritos = fwrite(puntero_memoria, 1, valores_memoria.tam_pagina, fp);
+    if (escritos != valores_memoria.tam_pagina) {
         perror("Error al escribir en el archivo de swap");
         fclose(fp);
         return -1;
@@ -210,62 +280,17 @@ int escribir_marco_swap(const char* path_swapfile, const void *puntero_memoria, 
     return 0;
 }
 
+int leer_swap(t_proceso* proceso) {}
 
-int acceso_tabla_paginas(t_proceso* proceso, tabla_paginas* tabla, int* direccion_logica) {
-    for (int i = 0; i < valores_memoria.entradas_por_tabla; i++) {
+int leer_marco_swap(const void* puntero_memoria) {}
 
-        tabla_paginas* tabla_a_evaluar = &tabla[i];
-
-        if (i == direccion_logica[tabla_a_evaluar->nivel]){
-
-            proceso->metricas.accesos_a_tabla ++;
-            //TODO: incorporar retardo de acceso.
-
-            if (tabla_a_evaluar->nivel == valores_memoria.cantidad_niveles) {
-                return tabla_a_evaluar->marco;
-            }
-
-            return acceso_tabla_paginas(proceso, tabla_a_evaluar, direccion_logica);
-
-        }
-    }
+void suspender_proceso(t_proceso* proceso) {
+    escribir_swap(proceso);
+    liberar_memoria(proceso, tabla_paginacion);
+    proceso->metricas.bajadas_a_swap++;
 }
 
-// AUXILIARES
-
-
-
-
-// FUNCIONES A DESARROLLAR
-
-char* lectura_memoria(t_proceso* proceso, int direccion_fisica) {
-    proceso->metricas.lecturas_de_memoria++;
-    char* lectura = malloc(valores_memoria.tam_pagina);
-    
-    //TODO: implementar lectura
-    // return lectura;
-}
-
-char* escritura_memoria(t_proceso* proceso, int direccion_fisica, char* escritura) {
-    proceso->metricas.escrituras_de_memoria++;
-    //TODO: implementar escritura
-    return "OK";
-}
-
-
-void finalizar_proceso(t_proceso* proceso) {
-    
-    log_info(logger, "## PID: <%d> - Proceso Destruido - Métricas - \
-    Acc.T.Pag: <%d>; Inst.Sol.: <%d>; SWAP: <%d>; Mem.Prin.: <%d>; \
-    Lec.Mem.: <%d>; Esc.Mem.: <%d>", proceso->pid, proceso->metricas.accesos_a_tabla, \
-    proceso->metricas.instrucciones_solicitadas, proceso->metricas.bajadas_a_swap, \
-    proceso->metricas.subidas_a_memoria, proceso->metricas.lecturas_de_memoria, \
-    proceso->metricas.escrituras_de_memoria);
-}
-
- void leer_pagina_completa() {}
-
- void actualizar_pagina_completa() {}
+void des_suspender_proceso(t_proceso* proceso) {}
 
  void memory_dump() {}
 

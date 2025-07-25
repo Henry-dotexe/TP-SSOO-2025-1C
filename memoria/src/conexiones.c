@@ -54,7 +54,7 @@ void crear_hilo_escucha_kernel(){
 void enviar_configuracion_mmu(int fd_cpu) {
     int tam_pagina = valores_memoria.tam_pagina;
     int cant_niveles = valores_memoria.cantidad_niveles;
-    t_paquete* paquete = crear_paquete(cod_op);
+    t_paquete* paquete = crear_paquete(cod_op); //TODO: qué código usamos para enviar config?
     agregar_a_paquete(paquete, &tam_pagina, sizeof(int)); 
     agregar_a_paquete(paquete, &cant_niveles, sizeof(int)); 
     enviar_paquete(paquete, fd_memoria); 
@@ -163,3 +163,116 @@ void atender_kernel(void* arg) {
     close(socket_kernel);
     log_debug(logger, "Atención a modulo Kernel finalizada. Finalizando hilo de atencion");
 }
+
+int manejar_solicitud_instruccion(cpu_conexion_t* cpu) { //TODO: chequear que tan legal está esta función. Cómo conecto procesos.c con conexiones.c?
+    int program_counter; // Recibir contador de programa
+    
+    t_proceso* proceso = obtener_proceso_del_CPU(cpu);
+    t_paquete* paquete = crear_paquete(INSTRUCCION); //o ENVIAR_INSTR?
+    
+    recv(cpu->socket, &program_counter, sizeof(int), MSG_WAITALL);
+
+    
+    t_instruccion* instruccion = list_get(proceso->instrucciones, program_counter);
+    if (instruccion == NULL) {
+        perror("Instrucción no encontrada en el proceso");
+        eliminar_paquete(paquete);
+        return;
+    }
+    agregar_a_paquete(paquete, instruccion->operador, sizeof(const char*));
+    agregar_a_paquete(paquete, instruccion->arg1, sizeof(const char*));
+    agregar_a_paquete(paquete, instruccion->arg2, sizeof(const char*));
+    enviar_paquete(paquete, cpu->socket);
+    eliminar_paquete(paquete);
+
+    return 0;
+}
+
+int manejar_acceso_tabla_paginas(cpu_conexion_t* cpu) {
+    t_proceso* proceso = obtener_proceso_del_CPU(cpu);
+    //TODO: SERIALIZAR DESEMPAQUETADO DE LA DIRECCIÓN LÓGICA
+    recv(cpu->socket, &direccion_logica, sizeof(direccion_logica), MSG_WAITALL);
+    
+    int marco = acceso_tabla_paginas(proceso, tabla_paginacion, direccion_logica);
+    
+    if (marco == -1) {
+        perror("Error al acceder a la tabla de páginas para el PID %d", proceso->pid);
+        return;
+    }
+    
+    // Enviar marco encontrado al CPU
+    send(cpu->socket, &marco, sizeof(int), 0); //código para acceso de tabla?
+
+    return 0;
+}
+
+int manejar_lectura_memoria(cpu_conexion_t* cpu){//TODO: están bien estas serializaciones?
+    t_proceso* proceso = obtener_proceso_del_CPU(cpu);
+    int direccion_fisica; // Recibir dirección física
+    int tamanio; // Recibir tamaño de la lectura
+    recv(cpu->socket, &direccion_fisica, sizeof(int), MSG_WAITALL);
+    recv(cpu->socket, &tamanio, sizeof(int), MSG_WAITALL);
+
+    void* direccion_fisica_ptr = (void*)(intptr_t)direccion_fisica; // Convertir a puntero
+    char* lectura = lectura_memoria(proceso, direccion_fisica_ptr, tamanio);
+    
+    if (lectura == NULL) {
+        perror("Error al leer memoria para el PID %d", proceso->pid);
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(READ_MEM_RESPUESTA);
+    agregar_a_paquete(paquete, lectura, tamanio);
+    enviar_paquete(paquete, cpu->socket);
+    eliminar_paquete(paquete);
+    free(lectura); // Liberar memoria de la lectura
+    return 0;
+}
+
+int manejar_escritura_memoria(cpu_conexion_t* cpu){
+    t_proceso* proceso = obtener_proceso_del_CPU(cpu);
+    int direccion_fisica; // Recibir dirección física
+    int tamanio; // Recibir tamaño de la escritura
+    void* pagina_actualizada; // Recibir página actualizada
+    
+    recv(cpu->socket, &direccion_fisica, sizeof(int), MSG_WAITALL);
+    recv(cpu->socket, &tamanio, sizeof(int), MSG_WAITALL);
+    pagina_actualizada = malloc(tamanio);
+    recv(cpu->socket, pagina_actualizada, tamanio, MSG_WAITALL);
+
+    void* direccion_fisica_ptr = (void*)(intptr_t)direccion_fisica; // Convertir a puntero
+    char* resultado = escritura_memoria(proceso, direccion_fisica_ptr, pagina_actualizada, tamanio);
+    
+    if (resultado == NULL) {
+        perror("Error al escribir memoria para el PID %d", proceso->pid);
+        free(pagina_actualizada); // Liberar memoria de la página actualizada
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(WRITE_MEM_RESPUESTA);
+    agregar_a_paquete(paquete, resultado, strlen(resultado) + 1); // +1 para incluir el terminador nulo
+    enviar_paquete(paquete, cpu->socket);
+    eliminar_paquete(paquete);
+    free(pagina_actualizada); // Liberar memoria de la página actualizada
+    return 0;
+}
+
+t_proceso* obtener_proceso_del_CPU(cpu_conexion_t* cpu) {
+    
+    int pid;
+    recv(cpu->socket, &pid, sizeof(int), MSG_WAITALL);
+
+    bool mismo_PID(void* elemento) {
+        t_proceso* proceso = (t_proceso*) elemento;
+        return proceso->pid == pid;
+    }
+
+    t_proceso* proceso = list_find(lista_procesos, (void*)mismo_PID);
+
+    if (proceso == NULL) {
+        perror("Proceso no encontrado para el PID especificado");
+        return NULL;
+    }
+    return proceso;
+}
+
