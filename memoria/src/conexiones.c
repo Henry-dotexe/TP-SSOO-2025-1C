@@ -101,6 +101,7 @@ void* manejar_conexion_cpu(void* arg) {
             log_error(logger, "Error en conexión con CPU %d", cpu->id_cpu);
             break;
         }
+
         
         // Procesar según el tipo de operación
         switch(tipo_operacion) {
@@ -115,6 +116,12 @@ void* manejar_conexion_cpu(void* arg) {
                 break;
             case ESCRITURA_MEMORIA:
                 manejar_escritura_memoria(cpu);
+                break;
+            case LECTURA_PAGINA;
+                manejar_lectura_pagina(cpu);
+                break;
+            case ACTUALIZACION_PAGINA;
+                manejar_actualizacion_pagina(cpu);
                 break;
         }
     }
@@ -257,6 +264,55 @@ int manejar_escritura_memoria(cpu_conexion_t* cpu){
     free(pagina_actualizada); // Liberar memoria de la página actualizada
     return 0;
 }
+
+int manejar_lectura_pagina(cpu_conexion_t* cpu) {
+    
+    t_proceso* proceso = obtener_proceso_del_CPU(cpu);
+    int direccion_fisica; // Recibir dirección física
+    recv(cpu->socket, &direccion_fisica, sizeof(int), MSG_WAITALL);
+    
+    void* direccion_fisica_ptr = (void*)(intptr_t)direccion_fisica; // Convertir a puntero
+    char* lectura = lectura_memoria(proceso, direccion_fisica_ptr, valores_memoria.tam_pagina);
+    
+    if (lectura == NULL) {
+        perror("Error al leer pagina en memoria para el PID %d", proceso->pid);
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(READ_MEM_RESPUESTA);
+    agregar_a_paquete(paquete, lectura, valores_memoria.tam_pagina);
+    enviar_paquete(paquete, cpu->socket);
+    eliminar_paquete(paquete);
+    free(lectura); // Liberar memoria de la lectura
+    return 0;
+}
+
+int manejar_actualizacion_pagina(cpu_conexion_t* cpu) {
+    t_proceso* proceso = obtener_proceso_del_CPU(cpu);
+    int direccion_fisica; // Recibir dirección física
+    void* pagina_actualizada; // Recibir página actualizada
+
+    recv(cpu->socket, &direccion_fisica, sizeof(int), MSG_WAITALL);
+    pagina_actualizada = malloc(valores_memoria.tam_pagina);
+    recv(cpu->socket, pagina_actualizada, valores_memoria.tam_pagina, MSG_WAITALL);
+
+    void* direccion_fisica_ptr = (void*)(intptr_t)direccion_fisica; // Convertir a puntero
+    char* resultado = actualizar_pagina_completa(proceso, direccion_fisica_ptr, pagina_actualizada);
+
+    if (resultado == NULL) {
+        perror("Error al al actualizar la pagina en memoria para el PID %d", proceso->pid);
+        free(pagina_actualizada); // Liberar memoria de la página actualizada
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(WRITE_MEM_RESPUESTA);
+    agregar_a_paquete(paquete, resultado, strlen(resultado) + 1); // +1 para incluir el terminador nulo
+    enviar_paquete(paquete, cpu->socket);
+    eliminar_paquete(paquete);
+    free(pagina_actualizada); // Liberar memoria de la página actualizada
+    return 0;
+}
+
 
 t_proceso* obtener_proceso_del_CPU(cpu_conexion_t* cpu) {
     

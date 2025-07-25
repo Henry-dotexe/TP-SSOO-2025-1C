@@ -50,9 +50,9 @@ void execute(t_instruccion* instruccion);
 
 bool check_interrupt();
 
-void enviar_contexto_a_kernel(int PID, int PC);
+// void enviar_contexto_a_kernel();
 
-void syscall(t_instruccion* instruccion);
+// void syscall(t_instruccion* instruccion);
 
 int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina);
 

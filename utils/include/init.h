@@ -20,15 +20,18 @@ typedef enum {
     IO, //Dos parametros: nombre_modulo_IO y tiempo_ms. Solicita el uso de un modulo IO en particular por un tiempo en ms.
 	
     //CPU - Memoria //TODO Revisar codigos necesarios para esta conexion
-	INSTRUCCION,
+	SOLICITUD_INSTRUCCION,
 	INTERRUPCION,
 	SOLICITUD_CONTEXTO,
 	GUARDAR_CONTEXTO,
     ENVIAR_CONTEXTO,               
-    ENVIAR_INSTR,
-    READ_MEM_CPU_MEMORIA, //10
-    WRITE_MEM_CPU_MEMORIA,
+    // ENVIAR_INSTR,
+    LECTURA_MEMORIA, //10
+    ESCRITURA_MEMORIA,
+    LECTURA_PAGINA,
+    ACTUALIZACION_PAGINA,
     READ_MEM_RESPUESTA,
+    WRITE_MEM_RESPUESTA,
     
 	//Kernel - Memoria //TODO Revisar codigos necesarios para esta conexion
     CREAR_PROCESO,

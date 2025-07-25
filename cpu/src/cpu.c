@@ -2,11 +2,14 @@
 #include "../include/declaraciones.h"
 #include "../include/cache.h"
 #include "../include/tlb.h"
+#include "../include/conexiones.h"
 
     /*
     TODO: 
     - Revisar las comunicaciones con los otros extremos (modulos)
     - Revisar los argumentos de las instrucciones que sean char* que memoria los envie con '\0' al final
+    - Revisar de liberar lineas en cpu.c moviendo funciones a nuevo archivos
+    - Mandar PID a memoria en las comunicaciones
     */
 
 int main(int argc, char* argv[]) {
@@ -36,6 +39,7 @@ int main(int argc, char* argv[]) {
     
     /* PID Y PC ESTAN DEFINIDAS GLOBALMENTE */
 
+    // TODO: Ahora se envia como un paquete
     int cantidad_niveles; //placeholder
     int tamanio_pagina; //placeholder
     int entradas_por_tabla; //placeholder
@@ -48,8 +52,8 @@ int main(int argc, char* argv[]) {
         // CHECK INTERRUPT - INICIO
         if (check_interrupt()) {
             log_info(logger, "## Llega interrupción al puerto Interrupt");
-            enviar_contexto_a_kernel(PID, PC);
-            continue;
+            enviar_contexto_a_kernel();
+            break;
         }
 	    // CHECK INTERRUPT - FIN
 
@@ -126,9 +130,11 @@ void cargar_configuracion(char* path) {
 t_list* fetch() {
     op_code cod_op;
 
-    send(fd_memoria, &PC, sizeof(int32_t), 0);
+    //TODO: enviar en paquete? si se hace que sea con cod_op SOLICITUD_INSTRUCCION
+    solicitar_instruccion_a_memoria();
 
-    if (recv(fd_memoria, &cod_op, sizeof(op_code), MSG_WAITALL) != 4) {
+    //TODO: donde se envia el cod_op? Si esta en la pos 0 de la t_list hay que modificar este if
+    if (recv(fd_memoria, &cod_op, sizeof(op_code), MSG_WAITALL) != SOLICITUD_INSTRUCCION) {
         log_warning(logger, "Memoria no envio una INSTRUCCION", LOG_LEVEL_WARNING);
         return;
     }
@@ -140,51 +146,51 @@ t_list* fetch() {
 
 // DECODE: interpreta el contenido del paquete como una instrucción
 t_instruccion* decode(t_list* lista_instruccion) {
-    char* comando = (char*) list_get(lista_instruccion, 0);
+    char* tipo_instruccion = (char*) list_get(lista_instruccion, 0);
     t_instruccion* instruccion = malloc(sizeof(t_instruccion));
 
     instruccion->arg1 = list_get(lista_instruccion, 1);
     instruccion->arg2 = ist_get(lista_instruccion, 2);
     instruccion->requiere_traduccion = false;
 
-    if (strcmp(comando, "NOOP") == 0) {
+    if (strcmp(tipo_instruccion, "NOOP") == 0) {
         instruccion->tipo = NOOP;
         //arg1 -> NULL
         //arg2 -> NULL
 
-    } else if (strcmp(comando, "WRITE") == 0) {
+    } else if (strcmp(tipo_instruccion, "WRITE") == 0) {
         instruccion->tipo = WRITE;
         //arg1 -> direccion_logica
         //arg2 -> datos
         instruccion->requiere_traduccion = true;
 
-    } else if (strcmp(comando, "READ") == 0) {
+    } else if (strcmp(tipo_instruccion, "READ") == 0) {
         instruccion->tipo = READ;
         //arg1 -> direccion_logica
         //arg2 -> tamanio
         instruccion->requiere_traduccion = true;
 
-    } else if (strcmp(comando, "GOTO") == 0) {
+    } else if (strcmp(tipo_instruccion, "GOTO") == 0) {
         instruccion->tipo = GOTO;
         //arg1 -> valor
         //arg2 -> NULL
 
-    } else if (strcmp(comando, "IO") == 0) {
+    } else if (strcmp(tipo_instruccion, "IO") == 0) {
         instruccion->tipo = IO;
         //arg1 -> dispositivo
         //arg2 -> tiempo
 
-    } else if (strcmp(comando, "INIT_PROC") == 0) {
+    } else if (strcmp(tipo_instruccion, "INIT_PROC") == 0) {
         instruccion->tipo = INIT_PROC;
         //arg1 -> archivo_instrucciones
         //arg2 -> tamanio
 
-    } else if (strcmp(comando, "DUMP_MEMORY") == 0) {
+    } else if (strcmp(tipo_instruccion, "DUMP_MEMORY") == 0) {
         instruccion->tipo = DUMP_MEMORY;
         //arg1 -> NULL
         //arg2 -> NULL
 
-    } else if (strcmp(comando, "EXIT") == 0) {
+    } else if (strcmp(tipo_instruccion, "EXIT") == 0) {
         instruccion->tipo = EXIT;
         //arg1 -> NULL
         //arg2 -> NULL
@@ -264,7 +270,7 @@ void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int can
         }
 
         marco = obtener_marco(tabla_tlb, numero_pagina, cantidad_niveles, entradas_por_tabla);
-        desplazamiento = mmu(marco, tamanio_pagina, desplazamiento);
+        direccion_fisica = mmu(marco, tamanio_pagina, desplazamiento);
 
         /* Se le consulta a Memoria el contenido que apunta la direccion_fisica */
         send(fd_memoria, &direccion_fisica, sizeof(int), 0);
@@ -359,29 +365,8 @@ bool check_interrupt() {
     recv(fd_kernel_interrupt, &hay_interrupcion, sizeof(int), MSG_DONTWAIT);
     return hay_interrupcion != -1;
 }
-    // Enviar contexto al kernel por interrupción
-void enviar_contexto_a_kernel(int PID, int PC) {
-    send(fd_kernel_dispatch, &PID, sizeof(int32_t), 0);
-    send(fd_kernel_dispatch, &PC, sizeof(int32_t), 0);
-}
+
 /* CICLO DE INSTRUCCION - FIN */
-
-// SYSCALL: envía la instrucción al Kernel para su procesamiento
-void syscall(t_instruccion* instruccion) {
-    t_paquete* p_syscall = crear_paquete(instruccion->tipo);
-    
-    agregar_a_paquete(p_syscall, PID, sizeof(int32_t));
-    if (instruccion->tipo == IO || instruccion->tipo == DUMP_MEMORY) {
-        agregar_a_paquete(p_syscall, PC, sizeof(int32_t));
-    }
-    agregar_a_paquete(p_syscall, instruccion->arg1, sizeof(instruccion->arg1));
-    agregar_a_paquete(p_syscall, instruccion->arg2, sizeof(instruccion->arg2));
-
-    serializar_paquete(p_syscall, sizeof(p_syscall));
-    enviar_paquete(p_syscall, fd_kernel_dispatch);
-
-    eliminar_paquete(p_syscall);
-}
 
 // CALCULAR_NUMERO_PAGINA: calcula el número de página a partir de la dirección lógica
 int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina) {
@@ -393,19 +378,6 @@ int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina) {
 int calcular_desplazamiento(t_instruccion* instruccion, int tamanio_pagina) {
     int direccion_logica = *(int*) instruccion->arg1;
     return direccion_logica % tamanio_pagina;
-}
-
-// CONSULTAR_MARCO_A_MEMORIA: consulta el marco correspondiente a la página en Memoria
-int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas_por_tabla) {
-    int marco;
-
-    for (int nivel = 1; nivel <= cantidad_niveles; nivel++) {
-        int entrada_nivel = floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
-        send(fd_memoria, &entrada_nivel, sizeof(int), 0);
-    }
-    recv(fd_memoria, &marco, sizeof(int), MSG_WAITALL);
-
-    return marco;
 }
 
 // Funciones para obtener/calcular direccion fisica

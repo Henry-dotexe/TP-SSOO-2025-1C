@@ -28,6 +28,8 @@ int manejar_solicitud_instruccion(cpu_conexion_t* cpu);
 int manejar_acceso_tabla_paginas(cpu_conexion_t* cpu);
 int manejar_lectura_memoria(cpu_conexion_t* cpu);           
 int manejar_escritura_memoria(cpu_conexion_t* cpu);
+int manejar_lectura_pagina(cpu_conexion_t* cpu);
+int manejar_actualizacion_pagina(cpu_conexion_t* cpu);
 
 
 /*------------------ Funciones para peticiones de Kernel ---------------------*/
