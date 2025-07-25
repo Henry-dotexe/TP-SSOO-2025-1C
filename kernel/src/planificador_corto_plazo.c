@@ -27,17 +27,24 @@ void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu) {
     log_debug(logger, "## (<%d>) - Desalojado por algoritmo SJF/SRT", pcb_desalojado->pid);
 } 
 
-void dispatch_proceso(){
-    //Esto es un wrapper de la funcion dispatch. Se usa para procesos que se mandan a ejecutar por planificacion ya que contiene los semaforos del planificador.
-
-} //TODO 3er checkpoint: Desarrollar funcion
-
-void dispatch(){
+void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida) {
     //Esta funcion se encarga de hacer el dispatch a la CPU. Se puede usar directamente para procesos que vuelven a la CPU instantaneamente sin pasar por planificador, o mediando la funcion dispatch_proceso para procesos que se mandan a ejecutar por planificacion.
-    cpu_conexion_t* cpu = buscar_cpu_libre(); //Busca una CPU libre para hacer el dispatch
+    cpu_conexion_t* cpu = NULL;
+    if(cpu_recibida != NULL) { 
+        cpu = buscar_o_crear_cpu(cpu_recibida->id_cpu); //Se busca la misma CPU que ya estaba ejecutando el proceso
+    }else{
+        cpu = buscar_cpu_libre(); //Busca una CPU libre para hacer el dispatch
+        
+        if(cpu == NULL) {
+            sem_wait(&sem_cpu_libre);
+            cpu = buscar_cpu_libre(); //Vuelve a buscar una CPU libre
+        }
+        
+    }
     
     pthread_mutex_lock(&mutex_proceso_ejecutando); //Bloqueo el mutex para evitar que se modifique el proceso_ejecutando mientras se hace el dispatch
     proceso_ejecutando = proceso_a_ejecutar;
+    proceso_ejecutando->cpu_asignada = cpu; //Asigno la CPU al proceso que se esta ejecutando
     temporal_stop(proceso_ejecutando->MT[READY]); //Detengo el timer de READY
     proceso_ejecutando->status = "EXEC";
     proceso_ejecutando->ME[EXEC]++; //Aumento la metrica de estado EXEC
@@ -107,11 +114,11 @@ void planificar_fifo_corto(){
         sem_wait(&sem_proceso_en_READY); //Espera a que haya al menos un proceso en READY
         
         pthread_mutex_lock(&mutex_cola_READY); 
-        proceso_a_ejecutar = list_remove(cola_READY, 0); //Saco el primer PCB de la cola de ready
+        t_PCB* proceso_a_ejecutar = list_remove(cola_READY, 0); //Saco el primer PCB de la cola de ready
         pthread_mutex_unlock(&mutex_cola_READY);
 
         if(proceso_a_ejecutar != NULL) {
-            dispatch(); //Dispatch del proceso a la CPU sin semaforos
+            dispatch(proceso_a_ejecutar);
             log_debug(logger, "Se hace dispatch del proceso con PID %d", pcb->pid);
         }
     }

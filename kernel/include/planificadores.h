@@ -56,21 +56,18 @@ void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb); //Encola el proceso en SU
 
 void planificar_fifo_corto(); 
 void planificar_sjf(); //Pendiente desarrollar
-void planificar_sjf_con_desalojo(); //Pendiente desarrollar
-//Pendiente. Dispatch con semaforos para sincronizacion del planificador de corto plazo. Se usa para procesos que no vuelven al CPU inmediatamente.
-void dispatch_proceso(); 
-//Dispatch sin semaforo para procesos que vuelven al CPU inmediatamente
-void dispatch(); 
+void planificar_sjf_con_desalojo(); //Pendiente desarrolla
+//Dispatch para procesos planificados o que vuelven al CPU inmediatamente. Si CPU recibida es NULL, se busca una CPU libre cualquiera.
+void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida); //Dispatch del proceso a la CPU. Si se recibe una CPU, se busca o crea la CPU y se hace el dispatch a esa CPU
 void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu); //Desaloja el proceso en ejecucion y lo devuelve a la cola de READY.
 void encolar_proceso_en_READY(t_PCB* pcb); //Encola un proceso en READY
 //Manejo de CPU
 const char* nombre_estado_proceso(t_PCB* pcb); //Devuelve el nombre del estado del proceso
-
+//Busca una CPU libre para hacer el dispatch. Retorna NULL si no hay ninguna.
 cpu_conexion_t* buscar_cpu_libre(); 
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 
-extern t_PCB* proceso_a_ejecutar; //Proceso proximo a ejecutar
 extern t_PCB* proceso_ejecutando; //Proceso actualmente en ejecucion en CPU
 
 #endif /* PLANIFICADORES_H_ */

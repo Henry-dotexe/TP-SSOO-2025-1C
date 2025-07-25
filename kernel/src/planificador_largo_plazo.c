@@ -15,6 +15,7 @@ t_PCB* crear_pcb(char* path, int size_proceso){
             temporal_stop(pcb->MT[i]); //Detengo los timers de estado excepto el de NEW
         }
     }
+    pcb->cpu_asignada = NULL; //Inicializo la CPU asignada a NULL
     pcb->nombre_archivo = strdup(path); //En caso de necesitar guardar el nombre del archivo
     pcb->ME[NEW]++; //Aumento la metrica de estado NEW
     pcb->size_proceso = size_proceso; //Seteo el tamanio del archivo
@@ -49,6 +50,7 @@ void encolar_proceso_en_READY(t_PCB* pcb) {
     //Encola un proceso en READY
     char* estado_actual = nombre_estado_proceso(pcb); 
     log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_actual, "READY");
+    pcb->cpu_asignada = NULL; //NULL porque el proceso no esta ejecutandose en ninguna CPU
     
     //Actualizo las metricas de estado y tiempo
     temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado NEW
@@ -67,7 +69,7 @@ void encolar_proceso_en_READY(t_PCB* pcb) {
 void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb) {
     //Encola un proceso en SUSPENDED_READY
     char* estado_actual = nombre_estado_proceso(pcb); 
-    log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_actual, "SUSPENDED_READY");
+    log_info(logger, "## (<%d>) Pasa del estado SUSPENDED BLOCKED al estado SUSPENDED READY", pcb->pid);
     
     //Actualizo las metricas de estado y tiempo
     temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual

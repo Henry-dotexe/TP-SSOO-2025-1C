@@ -60,6 +60,7 @@ void inicializar_semaforos(){
     sem_init(&sem_proceso_terminado, 0, 0); //Semaforo para cuando haya un proceso terminado
     sem_init(&sem_memoria_liberada, 0, 0); //Semaforo para cuando haya memoria liberada para iniciar procesos nuevos
     sem_init(&sem_proceso_finalizado_en_memoria, 0, 0); //Semaforo para cuando se finaliza un proceso en memoria y se libera el PCB asociado
+    sem_init(&sem_cpu_libre, 0, 1); //Semaforo para cuando hay una CPU libre para hacer dispatch. Arranca en 1 porque hay CPU libre, pasa a cero cuando no hay
 }
 
 void cargar_configuracion(char* path) { 
