@@ -41,6 +41,7 @@ typedef struct t_PCB{
     t_temporal* MT[7];// Metricas de tiempo por estado. Estados: del proceso: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
     int size_proceso; // Size del proceso en bytes. Se usa para algoritmo PMCP y conexiones con memoria
     char* nombre_archivo;
+    cpu_conexion_t* cpu_asignada; //Referencia a la CPU que esta ejecutando el proceso. Se usa para retornar el proceso 
 }t_PCB;
 
 //Estructuras para administracion de dispositivos IO y CPU
@@ -100,7 +101,8 @@ static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls 
 const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
 
 //Conexion con Memoria
-void solicitar_memory_dump(t_PCB* pcb); //Solicita un dump de memoria a
+void solicitar_memory_dump(t_PCB* pcb); //Solicita un dump de proceso a memoria
+void avisar_suspension_a_memoria(t_PCB* pcb); //Envía aviso a memoria para suspender
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 
@@ -137,9 +139,9 @@ extern sem_t sem_proceso_en_READY; //Semaforo para indicar que hay un proceso en
 extern sem_t sem_proceso_terminado; //Semaforo para indicar terminacion de un proceso en kernel. Indica que hay procesos en cola EXIT
 extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria luego de finalizar un proceso
 extern sem_t sem_proceso_finalizado_en_memoria; //Semaforo para indicar que se finalizo un proceso en memoria. Permite que se elimine el PCB asociado.
+extern sem_t sem_cpu_libre; //Semaforo para indicar que hay una CPU libre para hacer dispatch
 
 extern pthread_mutex_t mutex_proceso_ejecutando;
-extern pthread_mutex_t mutex_proceso_a_ejecutar;
 extern pthread_mutex_t mutex_proceso_terminado;
 extern pthread_mutex_t mutex_cola_NEW;
 extern pthread_mutex_t mutex_cola_READY;

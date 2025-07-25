@@ -38,9 +38,10 @@ typedef enum {
     MEMORIA_LIBERADA,
     FINALIZAR_PROCESO,
     OK_FIN_PROCESO,
+    SUSPENDER_PROCESO, //20
 
     //KERNEL - CPU
-    CPU_DISPATCH, //20
+    CPU_DISPATCH,
 
     //IO - Kernel
     IO_TERMINADA,

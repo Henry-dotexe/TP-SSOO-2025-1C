@@ -140,6 +140,7 @@ void atender_kernel(void* arg) {
     switch(cod_op){
         case CREAR_PROCESO:
             int size_proceso = *(int*)list_get(lista_parametros, 1);
+            char* nombre_archivo = *(char**)list_get(lista_parametros, 2);
             //peticion_creacion_proceso(pid,size_proceso);
             break;
 

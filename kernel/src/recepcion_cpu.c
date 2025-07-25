@@ -27,12 +27,14 @@ static void atender_CPU(void* arg){
                 char* path = *(char*)list_get(lista_parametros, 1);
                 int size_proceso = *(int*)list_get(lista_parametros, 2);
                 crear_proceso_en_NEW(path, size_proceso); //Se crea el PCB y se encola en NEW
-                //TODO Duda: Se hace dispatch a la misma CPU? En CPU el proceso simplemente puede seguir ejecutando y esto se hace en diferido sin necesidad de volver a hacer dispatch
+                dispatch(proceso_recibido,proceso_recibido->cpu_asignada); //Se hace dispatch del proceso a la CPU automaticamente sin pasar por planificador (vuelve a cualquier CPU libre)
+            
                 break;
 
             case EXIT:
                 encolar_proceso_terminado(proceso_recibido); //Encola el proceso en la cola de EXIT
                 avisar_finalizacion_proceso(proceso_recibido->pid); //Aviso a memoria que el proceso finalizo
+                sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
                 log_debug(logger, "Se finaliza el proceso con PID %d", proceso_recibido->pid);
                 //Se espera siguiente syscall del CPU
                 break;
@@ -42,6 +44,7 @@ static void atender_CPU(void* arg){
                 proceso_recibido->program_counter = program_counter; //Actualizo contexto del proceso
                 solicitar_memory_dump(proceso_recibido); //Solicito el dump a memoria
                 
+                sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
                 //Se espera siguiente syscall del CPU
                 break;
 
@@ -69,6 +72,7 @@ static void atender_CPU(void* arg){
 
                     log_debug(logger, "Se envia peticion de IO de PID %d al dispositivo %s ", pid_recibido, nombre_dispositivo);
                 }
+                sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
                 //Se espera siguiente syscall del CPU
                 break;
 
