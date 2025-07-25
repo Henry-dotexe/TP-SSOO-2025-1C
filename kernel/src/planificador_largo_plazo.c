@@ -88,17 +88,42 @@ void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb) {
     //Encola un proceso en SUSPENDED_BLOCKED
     log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, "BLOCKED", "SUSPENDED_BLOCKED");
     
+    avisar_suspension_a_memoria(pcb); //Envía aviso a memoria para suspender el proceso
+
     //Actualizo las metricas de estado y tiempo
     temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual
     pcb->estado = SUSPENDED_BLOCKED;
     pcb->ME[SUSPENDED_BLOCKED]++; //Aumento la metrica de estado SUSPENDED_BLOCKED
     temporal_resume(pcb->MT[SUSPENDED_BLOCKED]); //Inicio el timer de estado SUSPENDED_BLOCKED
 
-    pthread_mutex_lock(&mutex_cola_SUSPENDED_READY); 
+    pthread_mutex_lock(&mutex_cola_SUSPENDED_BLOCKED); 
     list_add(cola_SUSPENDED_BLOCKED, pcb); //Agrego el PCB a la cola SUSPENDED_BLOCKED
-    pthread_mutex_unlock(&mutex_cola_SUSPENDED_READY); //Desbloqueo el mutex
+    pthread_mutex_unlock(&mutex_cola_SUSPENDED_BLOCKED); //Desbloqueo el mutex
 
     log_debug(logger, "Se agrega el PID %d a la cola SUSPENDED_BLOCKED", pcb->pid);
+}
+
+void esperar_timer_suspended(void* _pcb) {
+    //Espera el timer de suspended para pasar a READY
+    t_PCB* pcb = (t_PCB*) _pcb;
+    log_debug(logger, "## (<%d>) Inicia timer para pasar a SUSPENDED_BLOCKED", pcb->pid);
+    //valores_kernel.tiempo_suspension
+    t_temporal* timer_suspended = temporal_create();
+
+    while((temporal_gettime(timer_suspended) < valores_kernel.tiempo_suspension)&&(pcb->estado == BLOCKED)) {
+        usleep(1000000); //Espera 1000ms y vuelve a chequear
+    }
+
+    temporal_stop(timer_suspended);
+    if(temporal_gettime(timer_suspended) >= valores_kernel.tiempo_suspension) {
+        log_debug(logger, "## (<%d>) Se suspende el proceso por tiempo de suspension", pcb->pid);
+        encolar_proceso_en_SUSPENDED_BLOCKED(pcb); //Suspende el proceso y avisa a memoria
+    } else if(pcb->estado == READY) {
+        log_debug(logger, "## (<%d>) Proceso desbloqueado antes de tiempo de suspension", pcb->pid);
+    }
+
+    temporal_destroy(timer_suspended); //Libero el timer de suspended
+    return;
 }
 
 void inicializar_proceso(t_PCB* pcb){

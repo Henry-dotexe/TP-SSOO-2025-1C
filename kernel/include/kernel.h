@@ -101,7 +101,8 @@ static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls 
 const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
 
 //Conexion con Memoria
-void solicitar_memory_dump(t_PCB* pcb); //Solicita un dump de memoria a
+void solicitar_memory_dump(t_PCB* pcb); //Solicita un dump de proceso a memoria
+void avisar_suspension_a_memoria(t_PCB* pcb); //Envía aviso a memoria para suspender
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 

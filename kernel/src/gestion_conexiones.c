@@ -223,11 +223,21 @@ void solicitar_memory_dump(t_PCB* pcb) {
         log_error(logger, "Error al recibir respuesta de memoria para el dump del proceso <%d>", pcb->pid);
         respuesta_dump = 0; //Si hubo error, se considera que no se pudo hacer el dump
     }
-    if(respuesta_dump){
+    if(respuesta_dump > 0){
         desbloquear_proceso(pcb); //Desbloqueo el proceso y lo mando a READY
     }else{
+        log_debug(logger, "Se finaliza el proceso <%d> por error de dump", pcb->pid);
         encolar_proceso_terminado(pcb);
         avisar_finalizacion_proceso(proceso_recibido->pid);
-        log_debug(logger, "Se finaliza el proceso <%d> por error de dump", pcb->pid);
     }
+}
+
+void avisar_suspension_a_memoria(t_PCB* pcb) {
+    //Envía aviso a memoria para suspender el proceso
+    fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
+    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+    agregar_a_paquete(paquete, &pcb->pid, sizeof(int)); //Agrego el PID del proceso al paquete
+    enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
+    eliminar_paquete(paquete); //Libero el paquete
+    log_debug(logger, "Aviso de suspension enviado a memoria para el proceso <%d>", pcb->pid);
 }

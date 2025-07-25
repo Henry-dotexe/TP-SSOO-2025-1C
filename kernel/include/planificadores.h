@@ -49,9 +49,12 @@ t_PCB* planificar_fifo_largo();
 t_PCB* planificar_pmcp_largo(); //Pendiente desarrollar
 
 //------------------------ PLANIFICADOR MEDIANO PLAZO ------------------------//
-void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb); //Encola el proceso en SUSPENDED_READY
-void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb); //Encola el proceso en SUSPENDED_BLOCKED
-
+//Encola el proceso en SUSPENDED_READY
+void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb); 
+//Encola el proceso en SUSPENDED_BLOCKED
+void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb); 
+//Funcion para el hilo de suspension. Inicia el timer de bloqueo para suspender un proceso
+void esperar_timer_suspended(void* _pcb); 
 //------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
 
 void planificar_fifo_corto(); 

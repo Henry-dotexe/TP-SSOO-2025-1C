@@ -70,6 +70,11 @@ void bloquear_proceso(t_PCB* pcb, char* dispositivo_io){
     pcb->ME[BLOCKED]++; //Aumento la metrica de estado BLOCKED
     temporal_resume(pcb->MT[BLOCKED]); //Inicio el timer de estado BLOCKED 
 
+    //Inicio timer de suspension
+    pthread_t hilo_timer_suspended;
+    pthread_create(&hilo_timer_suspended, NULL, (void*) esperar_timer_suspended, pcb); //Inicia un hilo para esperar el timer de suspended
+    pthread_detach(hilo_timer_suspended); 
+
     //Agrego el PCB a la cola de bloqueados
     pthread_mutex_lock(&mutex_cola_BLOCKED);
     list_add(cola_BLOCKED, pcb); //Agrego el PCB a la cola de bloqueados
@@ -87,12 +92,12 @@ void desbloquear_proceso(int pid){
         return pcb->pid == pid;
     };
     t_PCB* pcb = buscar_PCB(pid); //Busco el PCB por PID
-    if(pcb->estado != SUSPENDED_BLOCKED) {
-        log_debug(logger, "El proceso se desencola de SUSPENDED_READY");
+    if(pcb->estado == SUSPENDED_BLOCKED) {
+        log_debug(logger, "El proceso <%d> se desencola de SUSPENDED_READY",pcb->pid);
         pthread_mutex_lock(&mutex_cola_SUSPENDED_BLOCKED);
         list_remove_by_condition(cola_SUSPENDED_BLOCKED, _buscar_pcb);
         pthread_mutex_unlock(&mutex_cola_SUSPENDED_BLOCKED);
-        encolar_proceso_en_SUSPENDED_READY(pcb); //Encola el proceso en SUSPENDED_READY
+        encolar_proceso_en_SUSPENDED_READY(pcb);
         return; //Si el proceso no esta en estado BLOCKED, no se puede desbloquear
     }else{
         pthread_mutex_lock(&mutex_cola_BLOCKED); 
