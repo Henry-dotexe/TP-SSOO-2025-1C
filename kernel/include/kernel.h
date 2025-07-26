@@ -105,6 +105,7 @@ static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls 
 const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
 //Busca una CPU libre para hacer el dispatch. Retorna NULL si no hay ninguna.
 cpu_conexion_t* buscar_cpu_libre(); 
+bool hay_cpu_libre(); //Retorna true si hay al menos una CPU libre
 //Marca la CPU como libre.
 void liberar_cpu(cpu_conexion_t* cpu);
 

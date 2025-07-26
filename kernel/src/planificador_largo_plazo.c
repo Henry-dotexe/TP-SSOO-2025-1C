@@ -19,7 +19,7 @@ t_PCB* crear_pcb(char* path, int size_proceso){
     pcb->nombre_archivo = strdup(path); //En caso de necesitar guardar el nombre del archivo
     pcb->ME[NEW]++; //Aumento la metrica de estado NEW
     pcb->size_proceso = size_proceso; //Seteo el tamanio del archivo
-    pcb->estimacion_rafaga = 0.0; //Inicializo la estimacion de rafaga a 0
+    pcb->estimacion_rafaga = valores_kernel.estimacion_inicial; //Inicializo al valor inicial indicado por config
 
     pcb->timer_ultima_rafaga = temporal_create(); //se destruye y crea al momento de ejecutar el proceso
     temporal_stop(pcb->timer_ultima_rafaga); 
@@ -54,7 +54,7 @@ void encolar_proceso_en_READY(t_PCB* pcb) {
     bool comparar_pcb_por_estimacion(void* a, void* b) {
         t_PCB* pcb_a = (t_PCB*)a;
         t_PCB* pcb_b = (t_PCB*)b;
-    return pcb_a->estimacion_rafaga <= pcb_b->estimacion_rafaga;
+    return pcb_a->estimacion_rafaga < pcb_b->estimacion_rafaga;
     };
 
     //Encola un proceso en READY
@@ -69,8 +69,8 @@ void encolar_proceso_en_READY(t_PCB* pcb) {
     temporal_resume(pcb->MT[READY]); 
 
     //Insert en READY segun algoritmo
-    if(valores_kernel.algoritmo_corto_plazo == "SJF" || valores_kernel.algoritmo_corto_plazo == "SRT") {
-        //TODO Calculo de siguiente rafaga y actualizar valor de rafaga
+    if(strcmp(valores_kernel.algoritmo_corto_plazo, "SJF") == 0 || strcmp(valores_kernel.algoritmo_corto_plazo, "SRT") == 0) {
+        estimar_siguiente_rafaga(pcb); //Estimo la siguiente rafaga del proceso
         pthread_mutex_lock(&mutex_cola_READY);
         list_add_sorted(cola_READY, pcb, (void*) comparar_pcb_por_estimacion);
         pthread_mutex_unlock(&mutex_cola_READY);
@@ -79,10 +79,10 @@ void encolar_proceso_en_READY(t_PCB* pcb) {
         pthread_mutex_lock(&mutex_cola_READY); 
         list_add(cola_READY, pcb); //Agrego el PCB a la cola READY en orden de llegada
         pthread_mutex_unlock(&mutex_cola_READY); 
+        log_debug(logger, "Se agrega el PID %d a la cola READY", pcb->pid);
     }
 
     sem_post(&sem_proceso_en_READY); //Señal para indicar que hay un proceso en READY
-    log_debug(logger, "Se agrega el PID %d a la cola READY", pcb->pid);
 }
 
 void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb) {

@@ -100,6 +100,17 @@ cpu_conexion_t* buscar_cpu_libre() {
     return NULL;
 }
 
+bool hay_cpu_libre() {
+    //Retorna true si hay al menos una CPU libre
+    for (int i = 0; i < list_size(lista_cpu_activas); i++) {
+        cpu_conexion_t* cpu = list_get(lista_cpu_activas, i);
+        if (cpu->estado == CPU_LIBRE && cpu->registrada) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void liberar_cpu(cpu_conexion_t* cpu) {
     cpu->estado = CPU_LIBRE;
     cpu->proceso_ejecutando = NULL; //reinicio el valor del proceso que estaba ejecutando

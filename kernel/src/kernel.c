@@ -81,6 +81,7 @@ void cargar_configuracion(char* path) {
     valores_kernel.alfa = config_get_long_value(config, "ALFA");
     valores_kernel.tiempo_suspension = config_get_int_value(config, "TIEMPO_SUSPENSION");
     valores_kernel.log_level = config_get_string_value(config, "LOG_LEVEL");
+    valores_kernel.estimacion_inicial = config_get_long_value(config, "ESTIMACION_INICIAL");
 }
 
 void destruir_listas(){

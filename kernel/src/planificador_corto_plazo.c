@@ -115,14 +115,57 @@ void planificar_fifo_corto(){
         t_PCB* proceso_a_ejecutar = list_remove(cola_READY, 0); //Saco el primer PCB de la cola de ready
         pthread_mutex_unlock(&mutex_cola_READY);
 
-        dispatch(proceso_a_ejecutar);
+        dispatch(proceso_a_ejecutar,NULL);
         log_debug(logger, "Se hace dispatch del proceso con PID %d", proceso_a_ejecutar->pid);
         
     }
     
 }
 
+void estimar_siguiente_rafaga(t_PCB* pcb) { 
+    float rafaga_anterior_estimacion = pcb->estimacion_rafaga; //Obtengo la estimacion de la rafaga anterior
+    float rafaga_anterior_real = temporal_gettime(pcb->timer_ultima_rafaga); //Obtengo el tiempo total de la ultima rafaga
+    
+    float estimado_siguiente_rafaga = valores_kernel.alfa * rafaga_anterior_real + (1 - valores_kernel.alfa) * rafaga_anterior_estimacion; //Calculo la estimacion de la siguiente
+    pcb->estimacion_rafaga = estimado_siguiente_rafaga; //Actualizo la estimacion de la siguiente rafaga
+    log_trace(logger, "Estimacion de la siguiente rafaga del proceso <%d> es: %f", pcb->pid, pcb->estimacion_rafaga);
+}
+
+t_list* calcular_tiempos_restantes(){
+    t_tiempo_restante_proceso* tiempo_restante_proceso;
+    cpu_conexion_t* cpu;
+    t_list* lista_tiempos_restantes = list_create();
+
+    for(int i=0; i<list_size(lista_cpu_activas);i++){
+        cpu = list_get(lista_cpu_activas,i);
+        if(cpu->proceso_ejecutando != NULL){
+            tiempo_restante_proceso = malloc(sizeof(t_tiempo_restante_proceso));
+            tiempo_restante_proceso->tiempo_restante = temporal_gettime(cpu->proceso_ejecutando->estimacion_rafaga);
+            tiempo_restante_proceso->pid = cpu->proceso_ejecutando->pid;
+            list_add(lista_tiempos_restantes,tiempo_restante_proceso);
+        }
+    }
+    return lista_tiempos_restantes;
+}
+
 void planificar_sjf(){
+    //Esta funcion es un wrapper del algoritmo FIFO. Al ser SJF el algoritmo, la cola READY esta ordenada por estimacion de rafaga y el resto del funcionamiento del algoritmo es esencialmente igual a FIFO
+    planificar_fifo_corto(); 
+}
+
+void planificar_sjf_con_desalojo(){
+
+    void* tiempo_restante_minimo(void* a, void* b){
+        t_tiempo_restante_proceso* tiempo_a = (t_tiempo_restante_proceso*) a;
+        t_tiempo_restante_proceso* tiempo_b = (t_tiempo_restante_proceso*) b;
+        return tiempo_a->tiempo_restante < tiempo_b->tiempo_restante ? tiempo_a:tiempo_b;
+    };
+
+    void* tiempo_restante_maximo(void* a, void* b){
+        t_tiempo_restante_proceso* tiempo_a = (t_tiempo_restante_proceso*) a;
+        t_tiempo_restante_proceso* tiempo_b = (t_tiempo_restante_proceso*) b;
+        return tiempo_a->tiempo_restante > tiempo_b->tiempo_restante ? tiempo_a:tiempo_b;
+    };
 
     while(1){
         sem_wait(&sem_proceso_en_READY); //Espera a que haya al menos un proceso en READY
@@ -131,32 +174,39 @@ void planificar_sjf(){
         t_PCB* proceso_a_ejecutar = list_remove(cola_READY, 0); //Saco el primer PCB de la cola de ready
         pthread_mutex_unlock(&mutex_cola_READY);
 
-        dispatch(proceso_a_ejecutar);
+        if(!hay_cpu_libre()) {
+            t_list* lista_tiempos_restantes = calcular_tiempos_restantes();
+            //Obtener menor tiempo restante y tiempo restante mas alto
+            t_tiempo_restante_proceso* menor_tiempo = list_get_minimun(lista_tiempos_restantes,(void*) tiempo_restante_minimo);
+            t_tiempo_restante_proceso* mayor_tiempo =list_get_maximum(lista_tiempos_restantes,(void*) tiempo_restante_maximo);
+            if(proceso_a_ejecutar->estimacion_rafaga < menor_tiempo->tiempo_restante){
+                t_PCB* pcb = buscar_PCB(mayor_tiempo->pid);
+                desalojar_proceso_en_ejecucion(pcb->cpu_asignada); //Desalojo proceso con tiempo restante mas alto
+            }
+            //Eliminar lista de tiempos restantes
+            list_clean_and_destroy_elements(lista_tiempos_restantes,(void*) free); //Libero y elimino el primer elemento hasta vaciar la lista
+            list_destroy(lista_tiempos_restantes);
+        }
+
+        dispatch(proceso_a_ejecutar,NULL); //Dispatch del proceso a la CPU
         log_debug(logger, "Se hace dispatch del proceso con PID %d", proceso_a_ejecutar->pid);
     }
-} //TODO Desarrollar funcion
-
-void planificar_sjf_con_desalojo(){
-
-} //TODO Desarrollar funcion
+} 
 
 /*-------------- Funcion principal de planificador corto plazo ------------*/
 
 void planificador_corto_plazo(void* _){
     //Logica para escoger un algoritmo y ejecutarlo en bucle para hacer el dispatch a cpu
-    switch(valores_kernel.algoritmo_corto_plazo){
-        case FIFO:
-            planificar_fifo_corto();
-            break;
-        case SJF:
-            //planificar_sjf();
-            break;
-        case SJF_CON_DESALOJO:
-            //planificar_sjf_con_desalojo();
-            break;
-        default:
-            log_error(logger, "Algoritmo de planificacion corto plazo no valido");
-            break;
+    
+    if(strcmp(valores_kernel.algoritmo_corto_plazo, "FIFO") == 0) {
+        log_debug(logger, "Planificador corto plazo iniciado con algoritmo FIFO");
+        planificar_fifo_corto();
+    } else if(strcmp(valores_kernel.algoritmo_corto_plazo, "SJF") == 0) {
+        log_debug(logger, "Planificador corto plazo iniciado con algoritmo SJF");
+        planificar_sjf();
+    } else if(strcmp(valores_kernel.algoritmo_corto_plazo, "SRT") == 0) {
+        log_debug(logger, "Planificador corto plazo iniciado con algoritmo SJF con desalojo");
+        planificar_sjf_con_desalojo();
     }
 } 
 

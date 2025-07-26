@@ -3,6 +3,11 @@
 
 #include "kernel.h"
 
+typedef struct {
+    int pid;
+    float tiempo_restante;
+}t_tiempo_restante_proceso;
+
 /*--------------- Funciones principales de los planificadores sus hilos ------------------*/
 
 //Funcion principal del planificador corto plazo. Inicia el algoritmo de planificacion segun archivo config.
@@ -56,13 +61,15 @@ void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb);
 //Funcion para el hilo de suspension. Inicia el timer de bloqueo para suspender un proceso
 void esperar_timer_suspended(void* _pcb); 
 //------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
-
+//Manda a ejecutar procesos a CPU en orden de llegada a cola READY
 void planificar_fifo_corto(); 
+//Manda a ejecutar el proceso con menor estimacion
 void planificar_sjf(); 
 void planificar_sjf_con_desalojo(); 
 //Estima la duracion de la proxima rafaga de CPU del proceso
-float estimar_rafaga(t_PCB* pcb); 
-
+void estimar_siguiente_rafaga(t_PCB* pcb); 
+//Calcula tiempos restantes de todos los procesos ejecutando y retorna una lista de pid con su tiempo restante
+t_list* calcular_tiempos_restantes();
 //Dispatch del proceso a la CPU. Si se recibe una CPU, se hace el dispatch a esa CPU. Si no se recibe CPU se busca una CPU libre cualquiera.
 void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida); 
 //Desaloja el proceso en ejecucion y lo devuelve a la cola de READY.
