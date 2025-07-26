@@ -19,7 +19,10 @@ t_PCB* crear_pcb(char* path, int size_proceso){
     pcb->nombre_archivo = strdup(path); //En caso de necesitar guardar el nombre del archivo
     pcb->ME[NEW]++; //Aumento la metrica de estado NEW
     pcb->size_proceso = size_proceso; //Seteo el tamanio del archivo
+    pcb->estimacion_rafaga = 0.0; //Inicializo la estimacion de rafaga a 0
 
+    pcb->timer_ultima_rafaga = temporal_create(); //se destruye y crea al momento de ejecutar el proceso
+    temporal_stop(pcb->timer_ultima_rafaga); 
 
     log_debug(logger, "PCB creado con PID %d", pcb->pid);
     return pcb;
@@ -47,20 +50,36 @@ void encolar_proceso_en_NEW(t_PCB* pcb) {
 }
 
 void encolar_proceso_en_READY(t_PCB* pcb) {
+    
+    bool comparar_pcb_por_estimacion(void* a, void* b) {
+        t_PCB* pcb_a = (t_PCB*)a;
+        t_PCB* pcb_b = (t_PCB*)b;
+    return pcb_a->estimacion_rafaga <= pcb_b->estimacion_rafaga;
+    };
+
     //Encola un proceso en READY
     char* estado_actual = nombre_estado_proceso(pcb); 
     log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, estado_actual, "READY");
     pcb->cpu_asignada = NULL; //NULL porque el proceso no esta ejecutandose en ninguna CPU
     
     //Actualizo las metricas de estado y tiempo
-    temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado NEW
+    temporal_stop(pcb->MT[pcb->estado]); 
     pcb->estado = READY;
-    pcb->ME[READY]++; //Aumento la metrica de estado READY
-    temporal_resume(pcb->MT[READY]); //Inicio el timer de estado READY
+    pcb->ME[READY]++; 
+    temporal_resume(pcb->MT[READY]); 
 
-    pthread_mutex_lock(&mutex_cola_READY); 
-    list_add(cola_READY, pcb); //Agrego el PCB a la cola READY
-    pthread_mutex_unlock(&mutex_cola_READY); //Desbloqueo el mutex
+    //Insert en READY segun algoritmo
+    if(valores_kernel.algoritmo_corto_plazo == "SJF" || valores_kernel.algoritmo_corto_plazo == "SRT") {
+        //TODO Calculo de siguiente rafaga y actualizar valor de rafaga
+        pthread_mutex_lock(&mutex_cola_READY);
+        list_add_sorted(cola_READY, pcb, (void*) comparar_pcb_por_estimacion);
+        pthread_mutex_unlock(&mutex_cola_READY);
+        log_debug(logger, "Se agrega el PID %d a la cola READY ordenado por estimacion de rafaga", pcb->pid);
+    }else{
+        pthread_mutex_lock(&mutex_cola_READY); 
+        list_add(cola_READY, pcb); //Agrego el PCB a la cola READY en orden de llegada
+        pthread_mutex_unlock(&mutex_cola_READY); 
+    }
 
     sem_post(&sem_proceso_en_READY); //Señal para indicar que hay un proceso en READY
     log_debug(logger, "Se agrega el PID %d a la cola READY", pcb->pid);
@@ -88,7 +107,7 @@ void encolar_proceso_en_SUSPENDED_BLOCKED(t_PCB* pcb) {
     //Encola un proceso en SUSPENDED_BLOCKED
     log_info(logger, "## (<%d>) Pasa del estado <%s> al estado <%s>", pcb->pid, "BLOCKED", "SUSPENDED_BLOCKED");
     
-    avisar_suspension_a_memoria(pcb); //Envía aviso a memoria para suspender el proceso
+    avisar_suspension_a_memoria(pcb,true); //Envía aviso a memoria para suspender el proceso
 
     //Actualizo las metricas de estado y tiempo
     temporal_stop(pcb->MT[pcb->estado]); //Detengo el timer de estado actual
@@ -118,8 +137,18 @@ void esperar_timer_suspended(void* _pcb) {
     if(temporal_gettime(timer_suspended) >= valores_kernel.tiempo_suspension) {
         log_debug(logger, "## (<%d>) Se suspende el proceso por tiempo de suspension", pcb->pid);
         encolar_proceso_en_SUSPENDED_BLOCKED(pcb); //Suspende el proceso y avisa a memoria
-    } else if(pcb->estado == READY) {
-        log_debug(logger, "## (<%d>) Proceso desbloqueado antes de tiempo de suspension", pcb->pid);
+    } else{
+        switch(pcb->estado) {
+            case READY:
+                log_debug(logger, "## (<%d>) Proceso desbloqueado antes de tiempo de suspension", pcb->pid);
+                break;
+            case EXIT:
+                log_debug(logger, "## (<%d>) Proceso terminado antes de tiempo de suspension", pcb->pid);
+                break;
+            default:
+                log_error(logger, "Estado inesperado del proceso <%d>: %s", pcb->pid, nombre_estado_proceso(pcb));
+        }
+        
     }
 
     temporal_destroy(timer_suspended); //Libero el timer de suspended

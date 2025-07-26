@@ -46,7 +46,7 @@ void avisar_finalizacion_proceso(int pid);
 
 /*Algoritmos planificadores*/
 t_PCB* planificar_fifo_largo();
-t_PCB* planificar_pmcp_largo(); //Pendiente desarrollar
+t_PCB* planificar_pmcp_largo(); 
 
 //------------------------ PLANIFICADOR MEDIANO PLAZO ------------------------//
 //Encola el proceso en SUSPENDED_READY
@@ -58,19 +58,21 @@ void esperar_timer_suspended(void* _pcb);
 //------------------------ PLANIFICADOR CORTO PLAZO ------------------------//
 
 void planificar_fifo_corto(); 
-void planificar_sjf(); //Pendiente desarrollar
-void planificar_sjf_con_desalojo(); //Pendiente desarrolla
-//Dispatch para procesos planificados o que vuelven al CPU inmediatamente. Si CPU recibida es NULL, se busca una CPU libre cualquiera.
-void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida); //Dispatch del proceso a la CPU. Si se recibe una CPU, se busca o crea la CPU y se hace el dispatch a esa CPU
-void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu); //Desaloja el proceso en ejecucion y lo devuelve a la cola de READY.
-void encolar_proceso_en_READY(t_PCB* pcb); //Encola un proceso en READY
-//Manejo de CPU
-const char* nombre_estado_proceso(t_PCB* pcb); //Devuelve el nombre del estado del proceso
-//Busca una CPU libre para hacer el dispatch. Retorna NULL si no hay ninguna.
-cpu_conexion_t* buscar_cpu_libre(); 
+void planificar_sjf(); 
+void planificar_sjf_con_desalojo(); 
+//Estima la duracion de la proxima rafaga de CPU del proceso
+float estimar_rafaga(t_PCB* pcb); 
+
+//Dispatch del proceso a la CPU. Si se recibe una CPU, se hace el dispatch a esa CPU. Si no se recibe CPU se busca una CPU libre cualquiera.
+void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida); 
+//Desaloja el proceso en ejecucion y lo devuelve a la cola de READY.
+void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu); 
+//Encola un proceso en READY
+void encolar_proceso_en_READY(t_PCB* pcb); 
+//Devuelve el nombre del estado del proceso
+const char* nombre_estado_proceso(t_PCB* pcb); 
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 
-extern t_PCB* proceso_ejecutando; //Proceso actualmente en ejecucion en CPU
 
 #endif /* PLANIFICADORES_H_ */

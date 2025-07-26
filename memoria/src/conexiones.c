@@ -96,7 +96,7 @@ void* manejar_conexion_cpu(void* arg) {
     
     while(cpu->activo) {
         // Recibir tipo de operación
-        int tipo_operacion;
+        int tipo_operacion; //TODO Usar op_code como tipo de dato
         if(recv(cpu->socket, &tipo_operacion, sizeof(tipo_operacion), MSG_WAITALL) <= 0) {
             log_error(logger, "Error en conexión con CPU %d", cpu->id_cpu);
             break;
@@ -104,7 +104,7 @@ void* manejar_conexion_cpu(void* arg) {
 
         
         // Procesar según el tipo de operación
-        switch(tipo_operacion) {
+        switch(tipo_operacion) { 
             case SOLICITUD_INSTRUCCION:
                 manejar_solicitud_instruccion(cpu);
                 break;
@@ -117,7 +117,7 @@ void* manejar_conexion_cpu(void* arg) {
             case ESCRITURA_MEMORIA:
                 manejar_escritura_memoria(cpu);
                 break;
-            case LECTURA_PAGINA;
+            case LECTURA_PAGINA; //TODO Revisar sintaxis 
                 manejar_lectura_pagina(cpu);
                 break;
             case ACTUALIZACION_PAGINA;

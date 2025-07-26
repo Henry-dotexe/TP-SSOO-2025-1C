@@ -20,6 +20,8 @@ static void atender_CPU(void* arg){
         t_list* lista_parametros = recibir_paquete(cpu->socket_dispatch);
         int pid_recibido = *(int*)list_get(lista_parametros, 0);  
         t_PCB* proceso_recibido = buscar_PCB(pid_recibido); //Obtengo el PCB a partir del PID recibido
+        temporal_stop(proceso_recibido->MT[EXEC]); //Detengo el timer de estado EXEC
+        temporal_stop(proceso_recibido->timer_ultima_rafaga); //Detengo el timer de la rafaga actual
         
         switch (cod_op) { 
 
@@ -27,14 +29,14 @@ static void atender_CPU(void* arg){
                 char* path = *(char*)list_get(lista_parametros, 1);
                 int size_proceso = *(int*)list_get(lista_parametros, 2);
                 crear_proceso_en_NEW(path, size_proceso); //Se crea el PCB y se encola en NEW
-                dispatch(proceso_recibido,proceso_recibido->cpu_asignada); //Se hace dispatch del proceso a la CPU automaticamente sin pasar por planificador (vuelve a cualquier CPU libre)
+                dispatch(proceso_recibido,proceso_recibido->cpu_asignada); //Se hace dispatch del proceso a la CPU automaticamente sin pasar por planificador (vuelve a su CPU asignada)
             
                 break;
 
             case EXIT:
+                liberar_cpu(proceso_recibido->cpu_asignada);
                 encolar_proceso_terminado(proceso_recibido); //Encola el proceso en la cola de EXIT
                 avisar_finalizacion_proceso(proceso_recibido->pid); //Aviso a memoria que el proceso finalizo
-                sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
                 log_debug(logger, "Se finaliza el proceso con PID %d", proceso_recibido->pid);
                 //Se espera siguiente syscall del CPU
                 break;
@@ -42,9 +44,9 @@ static void atender_CPU(void* arg){
             case DUMP_MEMORY:
                 int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 proceso_recibido->program_counter = program_counter; //Actualizo contexto del proceso
-                solicitar_memory_dump(proceso_recibido); //Solicito el dump a memoria
+                liberar_cpu(proceso_recibido->cpu_asignada); //Libero la CPU asignada al proceso
+                solicitar_memory_dump(proceso_recibido); //Solicito el dump a memoria y bloqueo el proceso hasta que se reciba la respuesta
                 
-                sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
                 //Se espera siguiente syscall del CPU
                 break;
 
@@ -52,6 +54,7 @@ static void atender_CPU(void* arg){
                 int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 char* nombre_dispositivo = *(char*)list_get(lista_parametros, 2);
                 int tiempo_IO = *(int*)list_get(lista_parametros, 3);
+                liberar_cpu(proceso_recibido->cpu_asignada); //Libero la CPU asignada al proceso
                 
                 io_conexion_t* dispositivo_io = existe_dispositivo_IO(nombre_dispositivo); //Consultar existencia de IO
                 if(dispositivo_io == NULL) {
@@ -72,7 +75,7 @@ static void atender_CPU(void* arg){
 
                     log_debug(logger, "Se envia peticion de IO de PID %d al dispositivo %s ", pid_recibido, nombre_dispositivo);
                 }
-                sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
+                
                 //Se espera siguiente syscall del CPU
                 break;
 
@@ -97,5 +100,3 @@ const char* nombre_operacion(op_code operacion) {
         default: return "SYSCALL DESCONOCIDA";
     }
 }
-
-//void solicitar_dump_memoria(int pid_ejecutando){} //TODO Desarrollar funcion

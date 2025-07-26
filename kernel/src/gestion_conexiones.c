@@ -19,6 +19,7 @@ cpu_conexion_t* buscar_o_crear_cpu(int id_cpu) {
         cpu->estado = CPU_LIBRE;
         cpu->registrada = false;
         cpu->hilo_atencion = 0;
+        cpu->proceso_ejecutando = NULL; 
         
         pthread_mutex_lock(&mutex_lista_cpu_activas);
         list_add(lista_cpu_activas, cpu);
@@ -36,6 +37,7 @@ void registrar_cpu(cpu_conexion_t* cpu) {
     if (cpu->socket_dispatch > 0 && cpu->socket_interrupt > 0 && !cpu->registrada) {
         cpu->registrada = true;
         log_debug(logger, "CPU %d registrada y lista para usarse", cpu->id_cpu);
+        sem_post(&sem_cpu_libre); //Aumento el semaforo de CPU libre para que pueda ser usada
         crear_hilo_atencion_cpu(cpu); //Se crea hilo de atencion de dispatch para ese CPU
     }
 }
@@ -84,6 +86,25 @@ void* aceptar_interrupt(void* _) {
         log_debug(logger, "Socket interrupt registrado para CPU %d", cpu->id_cpu);
         registrar_cpu(cpu); //Si ya tiene dispatch, marca la cpu como registrada para ser usada
     }
+}
+
+cpu_conexion_t* buscar_cpu_libre() {
+
+    for (int i = 0; i < list_size(lista_cpu_activas); i++) {
+        cpu_conexion_t* cpu = list_get(lista_cpu_activas, i);
+        if (cpu->estado == CPU_LIBRE && cpu->registrada) { //Si la CPU esta libre y registrada
+            sem_wait(&sem_cpu_libre); //resto un cpu libre
+            return cpu;
+        }
+    }
+    return NULL;
+}
+
+void liberar_cpu(cpu_conexion_t* cpu) {
+    cpu->estado = CPU_LIBRE;
+    cpu->proceso_ejecutando = NULL; //reinicio el valor del proceso que estaba ejecutando
+    log_debug(logger, "CPU %d liberada", cpu->id_cpu);
+    sem_post(&sem_cpu_libre); //Aviso que se acaba de liberar un cpu
 }
 
 /* Dispositivos IO */
@@ -211,6 +232,7 @@ void destruir_io(void* elemento) {
 
 void solicitar_memory_dump(t_PCB* pcb) {
     int respuesta_dump = 0;
+    bloquear_proceso(pcb); //Bloquea el proceso hasta que se reciba la respuesta de memoria
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
     t_paquete* paquete = crear_paquete(HACER_DUMP);
     agregar_a_paquete(paquete, &pcb->pid, sizeof(int)); //Agrego el PID del proceso al paquete
@@ -232,10 +254,11 @@ void solicitar_memory_dump(t_PCB* pcb) {
     }
 }
 
-void avisar_suspension_a_memoria(t_PCB* pcb) {
-    //Envía aviso a memoria para suspender el proceso
+void avisar_suspension_a_memoria(t_PCB* pcb,bool suspendido) {
+    //Envía aviso a memoria para suspender o reanudar el proceso
+    op_code operacion = suspendido ? SUSPENDER_PROCESO : REANUDAR_PROCESO; //Si suspendido es true, se envía SUSPENDER_PROCESO, si es false se envía OK_FIN_PROCESO
     fd_memoria = crear_conexion(valores_kernel.ip_memoria, valores_kernel.puerto_memoria, logger, "MEMORIA");
-    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+    t_paquete* paquete = crear_paquete(operacion);
     agregar_a_paquete(paquete, &pcb->pid, sizeof(int)); //Agrego el PID del proceso al paquete
     enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
     eliminar_paquete(paquete); //Libero el paquete

@@ -1,59 +1,51 @@
 #include "../include/planificadores.h"
 
-//Manejo de CPU
-
-cpu_conexion_t* buscar_cpu_libre() {
-
-    for (int i = 0; i < list_size(lista_cpu_activas); i++) {
-        cpu_conexion_t* cpu = list_get(lista_cpu_activas, i);
-        if (cpu->estado == CPU_LIBRE && cpu->registrada) { //Si la CPU esta libre y registrada
-            return cpu;
-        }
-    }
-    return NULL;
-}
-
 //Dispatch/Desalojo
 
 void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu) {
     //Funcion usada por SJF/SRT
-    pthread_mutex_lock(&mutex_proceso_ejecutando); //Bloqueo para evitar uso de proceso_ejecutando mientras se hace el desalojo
-    send(cpu->socket_interrupt, &proceso_ejecutando->pid, sizeof(int), 0); //Envio el PID del proceso que se esta desalojando //TODO Chequear el otro lado de esta conexion
-    t_PCB* pcb_desalojado = proceso_ejecutando; 
-    proceso_ejecutando = NULL;
-    pthread_mutex_unlock(&mutex_proceso_ejecutando);
 
+    t_PCB* pcb_desalojado = cpu->proceso_ejecutando; //Proceso que se esta ejecutando en la CPU
+    send(cpu->socket_interrupt, &pcb_desalojado->pid, sizeof(int), 0); //Envio el PID del proceso que se esta desalojando 
+    recv(cpu->socket_interrupt, &pcb_desalojado->program_counter, sizeof(int), MSG_WAITALL); //Recibo el valor nuevo del program counter //TODO Chequear este envio desde CPU
+    temporal_stop(proceso_recibido->MT[EXEC]); //Detengo el timer de estado EXEC
+    temporal_stop(proceso_recibido->timer_ultima_rafaga); //Detengo el timer de la rafaga actual
+    liberar_cpu(cpu);
     encolar_proceso_en_READY(pcb_desalojado); //Encola el proceso desalojado en READY
     log_debug(logger, "## (<%d>) - Desalojado por algoritmo SJF/SRT", pcb_desalojado->pid);
 } 
 
 void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida) {
-    //Esta funcion se encarga de hacer el dispatch a la CPU. Se puede usar directamente para procesos que vuelven a la CPU instantaneamente sin pasar por planificador, o mediando la funcion dispatch_proceso para procesos que se mandan a ejecutar por planificacion.
+    //Esta funcion se encarga de hacer el dispatch a la CPU. Si no se recibe CPU a la que retornar el proceso se busca una CPU libre cualquiera.
     cpu_conexion_t* cpu = NULL;
     if(cpu_recibida != NULL) { 
         cpu = buscar_o_crear_cpu(cpu_recibida->id_cpu); //Se busca la misma CPU que ya estaba ejecutando el proceso
     }else{
-        cpu = buscar_cpu_libre(); //Busca una CPU libre para hacer el dispatch
-        
-        if(cpu == NULL) {
-            sem_wait(&sem_cpu_libre);
-            cpu = buscar_cpu_libre(); //Vuelve a buscar una CPU libre
-        }
+        cpu = buscar_cpu_libre(); //Busca una CPU libre para hacer el dispatch. Se bloquea por semaforo si no hay CPU libres
+
+        cpu->proceso_ejecutando = proceso_a_ejecutar; //Asigno el proceso a la CPU
+        temporal_stop(proceso_a_ejecutar->MT[READY]); //Detengo el timer de READY
+        proceso_a_ejecutar->status = "EXEC";
+        proceso_a_ejecutar->ME[EXEC]++; //Aumento la metrica de estado EXEC
         
     }
+    cpu->estado = CPU_OCUPADA; //Marca la CPU como ocupada
+    proceso_a_ejecutar->cpu_asignada = cpu; //Asigno la CPU al proceso que se esta ejecutando
     
-    pthread_mutex_lock(&mutex_proceso_ejecutando); //Bloqueo el mutex para evitar que se modifique el proceso_ejecutando mientras se hace el dispatch
-    proceso_ejecutando = proceso_a_ejecutar;
-    proceso_ejecutando->cpu_asignada = cpu; //Asigno la CPU al proceso que se esta ejecutando
-    temporal_stop(proceso_ejecutando->MT[READY]); //Detengo el timer de READY
-    proceso_ejecutando->status = "EXEC";
-    proceso_ejecutando->ME[EXEC]++; //Aumento la metrica de estado EXEC
-    temporal_resume(proceso_ejecutando->MT[EXEC]); //Inicio el timer de EXEC
-    pthread_mutex_unlock(&mutex_proceso_ejecutando);
+    //Envio del proceso empaquetado a CPU e inicio de timers
 
     t_paquete* paquete = crear_paquete(CPU_DISPATCH);
-    agregar_a_paquete(paquete, &proceso_ejecutando->pid, sizeof(int));
-    agregar_a_paquete(paquete, &proceso_ejecutando->program_counter, sizeof(int));
+    agregar_a_paquete(paquete, &proceso_a_ejecutar->pid, sizeof(int));
+    agregar_a_paquete(paquete, &proceso_a_ejecutar->program_counter, sizeof(int));
+    
+    if(cpu_recibida == NULL){
+        temporal_destroy(proceso_a_ejecutar->timer_ultima_rafaga); //Libero el timer de la rafaga anterior
+        proceso_a_ejecutar->timer_ultima_rafaga = temporal_create(); //Creo e inicio el timer de la rafaga actual
+    }else{
+        temporal_resume(proceso_a_ejecutar->timer_ultima_rafaga); //Reanudo el timer de la rafaga actual
+    }
+    temporal_resume(proceso_a_ejecutar->MT[EXEC]); //Inicio el timer de EXEC
+
     enviar_paquete(paquete, cpu->socket_dispatch); //Envio proceso (PID + PC) a la CPU libre encontrada
     eliminar_paquete(paquete); 
 
@@ -97,6 +89,7 @@ void desbloquear_proceso(int pid){
         pthread_mutex_lock(&mutex_cola_SUSPENDED_BLOCKED);
         list_remove_by_condition(cola_SUSPENDED_BLOCKED, _buscar_pcb);
         pthread_mutex_unlock(&mutex_cola_SUSPENDED_BLOCKED);
+        avisar_suspension_a_memoria(pcb,false); //Envía aviso a memoria para desuspender el proceso
         encolar_proceso_en_SUSPENDED_READY(pcb);
         return; //Si el proceso no esta en estado BLOCKED, no se puede desbloquear
     }else{
@@ -122,17 +115,30 @@ void planificar_fifo_corto(){
         t_PCB* proceso_a_ejecutar = list_remove(cola_READY, 0); //Saco el primer PCB de la cola de ready
         pthread_mutex_unlock(&mutex_cola_READY);
 
-        if(proceso_a_ejecutar != NULL) {
-            dispatch(proceso_a_ejecutar);
-            log_debug(logger, "Se hace dispatch del proceso con PID %d", pcb->pid);
-        }
+        dispatch(proceso_a_ejecutar);
+        log_debug(logger, "Se hace dispatch del proceso con PID %d", proceso_a_ejecutar->pid);
+        
     }
     
 }
 
-void planificar_sjf(){} //TODO Desarrollar funcion
+void planificar_sjf(){
 
-void planificar_sjf_con_desalojo(){} //TODO Desarrollar funcion
+    while(1){
+        sem_wait(&sem_proceso_en_READY); //Espera a que haya al menos un proceso en READY
+        
+        pthread_mutex_lock(&mutex_cola_READY);
+        t_PCB* proceso_a_ejecutar = list_remove(cola_READY, 0); //Saco el primer PCB de la cola de ready
+        pthread_mutex_unlock(&mutex_cola_READY);
+
+        dispatch(proceso_a_ejecutar);
+        log_debug(logger, "Se hace dispatch del proceso con PID %d", proceso_a_ejecutar->pid);
+    }
+} //TODO Desarrollar funcion
+
+void planificar_sjf_con_desalojo(){
+
+} //TODO Desarrollar funcion
 
 /*-------------- Funcion principal de planificador corto plazo ------------*/
 

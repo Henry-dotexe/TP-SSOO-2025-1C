@@ -41,7 +41,9 @@ typedef struct t_PCB{
     t_temporal* MT[7];// Metricas de tiempo por estado. Estados: del proceso: 0-NEW, 1-READY, 2-EXEC, 3-BLOCKED, 4-EXIT, 5-SUSPENDED_BLOCKED, 6-SUSPENDED_READY
     int size_proceso; // Size del proceso en bytes. Se usa para algoritmo PMCP y conexiones con memoria
     char* nombre_archivo;
-    cpu_conexion_t* cpu_asignada; //Referencia a la CPU que esta ejecutando el proceso. Se usa para retornar el proceso 
+    cpu_conexion_t* cpu_asignada; //Referencia a la CPU que esta ejecutando el proceso.
+    t_temporal timer_ultima_rafaga; //Timer de ultima ejecucion. Se usa para estimar la duracion de la proxima rafaga de CPU
+    float estimacion_rafaga; //Estimacion de la duracion de la proxima rafaga de CPU. Se usa para algoritmo SJF
 }t_PCB;
 
 //Estructuras para administracion de dispositivos IO y CPU
@@ -55,8 +57,9 @@ typedef struct {
     int id_cpu;
     int socket_dispatch;
     int socket_interrupt;
-    t_estado_dispositivo estado; //Estado de la CPU
     bool registrada; //Indica si la CPU ya se registro correctamente en el kernel
+    t_estado_dispositivo estado; //Estado de la CPU
+    t_PCB* proceso_ejecutando; //Proceso ejecutando en la CPU
     pthread_t hilo_atencion; //Referencia al hilo que atiende el la recepcion de la instancia CPU (Dispatch)
 } cpu_conexion_t;
 
@@ -74,7 +77,8 @@ typedef struct{
     int tiempo_io; //en milisegundos
 }t_peticion_io;
 
-//General
+
+/*------------------------ GENERAL ------------------------*/
 void cargar_configuracion(char* path);
 void destruir_listas(); //Destruye todas las listas y libera memoria al final de la ejecucion
 void crear_hilos_escucha_cpu(); //Crea los hilos de escucha de CPU por dispatch e interrupt
@@ -82,7 +86,7 @@ void crear_hilo_escucha_io(); //Crea el hilo de escucha para dispositivos IO
 void inicializar_estructuras(); //Inicializa las estructuras globales del kernel
 void inicializar_semaforos(); //Para cuando se incluyan semaforos
 
-//Conexion con IO
+//*------------------------ MANEJO IO ------------------------*/
 void* aceptar_io(void* _); //Funcion para hilo que escucha el socket de IO
 io_conexion_t* crear_io(); //Busca un IO en la lista de IO activas. Si no existe, la crea. Retorna el IO encontrado o creado.
 void crear_hilo_atencion_io(io_conexion_t* io); //Recibe IO creada y crea hilo para atenderla
@@ -91,7 +95,7 @@ io_conexion_t* existe_dispositivo_IO(char* nombre_dispositivo); //Busca un IO po
 void eliminar_dispositivo_io(io_conexion_t* io); //Elimina un dispositivo IO de la lista de IO activas y libera memoria
 void destruir_io(void* elemento); //Destruye un dispositivo IO y libera memoria
 
-//Conexion con CPU
+/*------------------------ MANEJO CPU ------------------------*/
 void* aceptar_dispatch(void* _); //Funcion para hilo que escucha el socket de dispatch
 void* aceptar_interrupt(void* _); //Funcion para hilo que escucha el socket de interrupt
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de CPU activas. Si no existe, la crea. Retorna la CPU encontrada o creada.
@@ -99,10 +103,15 @@ void registrar_cpu(cpu_conexion_t* cpu); //Marca la CPU como registrada si tiene
 void crear_hilo_atencion_cpu(cpu_conexion_t* cpu); //Recibe CPU creada y crea hilo para atenderla
 static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
 const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
+//Busca una CPU libre para hacer el dispatch. Retorna NULL si no hay ninguna.
+cpu_conexion_t* buscar_cpu_libre(); 
+//Marca la CPU como libre.
+void liberar_cpu(cpu_conexion_t* cpu);
 
-//Conexion con Memoria
+
+/*------------------------ MANEJO MEMORIA ------------------------*/
 void solicitar_memory_dump(t_PCB* pcb); //Solicita un dump de proceso a memoria
-void avisar_suspension_a_memoria(t_PCB* pcb); //Envía aviso a memoria para suspender
+void avisar_suspension_a_memoria(t_PCB* pcb, bool suspendido); //Envía aviso a memoria para iniciar o finalizar suspension de un proceso. suspendido true indica suspension, false indica desuspension
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 
@@ -115,6 +124,7 @@ extern t_config_kernel valores_kernel;
 extern t_list* lista_cpu_activas; //Lista de instancias de CPU activas
 extern t_list* lista_io_activas; //Lista de instancias de IO activas
 extern t_list* lista_PCB; //Lista de procesos activos. Aqui van todos los procesos cuando se inicializan y sirve como registro global de procesos.
+extern t_list* lista_procesos_ejecutando; //Lista de procesos que estan en ejecucion.
 extern t_list* cola_NEW; //Cola de NEW para PCBs
 extern t_list* cola_READY; //Cola de READY para PCBs. Implementado como lista para poder manipular procesos de la cola usando funciones de listas.
 extern t_list* cola_EXIT; //Cola de EXIT para PCBs. Usada por hilo terminar_proceso.
@@ -141,7 +151,6 @@ extern sem_t sem_memoria_liberada; //Semaforo para indicar que se libero memoria
 extern sem_t sem_proceso_finalizado_en_memoria; //Semaforo para indicar que se finalizo un proceso en memoria. Permite que se elimine el PCB asociado.
 extern sem_t sem_cpu_libre; //Semaforo para indicar que hay una CPU libre para hacer dispatch
 
-extern pthread_mutex_t mutex_proceso_ejecutando;
 extern pthread_mutex_t mutex_proceso_terminado;
 extern pthread_mutex_t mutex_cola_NEW;
 extern pthread_mutex_t mutex_cola_READY;
