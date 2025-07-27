@@ -1,11 +1,11 @@
 #include "../include/kernel.h"
 
-static void atender_CPU(void* arg){
+void atender_CPU(void* arg){
     cpu_conexion_t* cpu = (cpu_conexion_t*) arg;
     log_debug(logger, "Hilo de atencion de CPU %d iniciado", cpu->id_cpu);
     //Se setea para empezar a escuchar
     op_code cod_op;
-    int control_key =1;
+    int control_key =1, program_counter = 0;
 
     while (control_key) {
          
@@ -25,7 +25,7 @@ static void atender_CPU(void* arg){
         
         switch (cod_op) { 
 
-            case INIT_PROC:
+            case SYSCALL_INIT_PROC:
                 char* path = *(char*)list_get(lista_parametros, 1);
                 int size_proceso = *(int*)list_get(lista_parametros, 2);
                 crear_proceso_en_NEW(path, size_proceso); //Se crea el PCB y se encola en NEW
@@ -33,7 +33,7 @@ static void atender_CPU(void* arg){
             
                 break;
 
-            case EXIT:
+            case SYSCALL_EXIT:
                 liberar_cpu(proceso_recibido->cpu_asignada);
                 encolar_proceso_terminado(proceso_recibido); //Encola el proceso en la cola de EXIT
                 avisar_finalizacion_proceso(proceso_recibido->pid); //Aviso a memoria que el proceso finalizo
@@ -41,8 +41,8 @@ static void atender_CPU(void* arg){
                 //Se espera siguiente syscall del CPU
                 break;
 
-            case DUMP_MEMORY:
-                int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
+            case SYSCALL_DUMP_MEMORY:
+                program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 proceso_recibido->program_counter = program_counter; //Actualizo contexto del proceso
                 liberar_cpu(proceso_recibido->cpu_asignada); //Libero la CPU asignada al proceso
                 solicitar_memory_dump(proceso_recibido); //Solicito el dump a memoria y bloqueo el proceso hasta que se reciba la respuesta
@@ -50,8 +50,8 @@ static void atender_CPU(void* arg){
                 //Se espera siguiente syscall del CPU
                 break;
 
-            case IO:
-                int program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
+            case SYSCALL_IO:
+                program_counter = *(int*)list_get(lista_parametros, 1); //Se recibe PC para actualizar PCB en caso de exito
                 char* nombre_dispositivo = *(char*)list_get(lista_parametros, 2);
                 int tiempo_IO = *(int*)list_get(lista_parametros, 3);
                 liberar_cpu(proceso_recibido->cpu_asignada); //Libero la CPU asignada al proceso
@@ -79,24 +79,23 @@ static void atender_CPU(void* arg){
                 //Se espera siguiente syscall del CPU
                 break;
 
-            case -1:
-                log_error(logger, "El cliente 'CPU <%d>' se desconecto",cpu->id_cpu);
-                control_key = 0;
-                break;
-
             default:
-                log_warning(logger,"Operacion %d esconocida.",op_code);
+                log_warning(logger,"Operacion %d esconocida.",cod_op);
+                log_error(logger, "El cliente 'CPU <%d>' se desconecto",cpu->id_cpu);
+                close(cpu->socket_dispatch);
+                close(cpu->socket_interrupt);
+                control_key = 0;
                 break;    
         }
     }
 }
 
-const char* nombre_operacion(op_code operacion) {
+char* nombre_operacion(op_code operacion) {
     switch (operacion) {
-        case INIT_PROC: return "INIT_PROC";
-        case EXIT: return "EXIT";
-        case DUMP_MEMORY: return "DUMP_MEMORY";
-        case IO: return "IO";
+        case SYSCALL_INIT_PROC: return "INIT_PROC";
+        case SYSCALL_EXIT: return "EXIT";
+        case SYSCALL_DUMP_MEMORY: return "DUMP_MEMORY";
+        case SYSCALL_IO: return "IO";
         default: return "SYSCALL DESCONOCIDA";
     }
 }

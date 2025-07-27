@@ -1,4 +1,5 @@
 #include "../include/planificadores.h"
+#include "../include/kernel.h"
 
 //Dispatch/Desalojo
 
@@ -8,8 +9,9 @@ void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu) {
     t_PCB* pcb_desalojado = cpu->proceso_ejecutando; //Proceso que se esta ejecutando en la CPU
     send(cpu->socket_interrupt, &pcb_desalojado->pid, sizeof(int), 0); //Envio el PID del proceso que se esta desalojando 
     recv(cpu->socket_interrupt, &pcb_desalojado->program_counter, sizeof(int), MSG_WAITALL); //Recibo el valor nuevo del program counter //TODO Chequear este envio desde CPU
-    temporal_stop(proceso_recibido->MT[EXEC]); //Detengo el timer de estado EXEC
-    temporal_stop(proceso_recibido->timer_ultima_rafaga); //Detengo el timer de la rafaga actual
+
+    temporal_stop(pcb_desalojado->MT[EXEC]); //Detengo el timer de estado EXEC
+    temporal_stop(pcb_desalojado->timer_ultima_rafaga); //Detengo el timer de la rafaga actual
     liberar_cpu(cpu);
     encolar_proceso_en_READY(pcb_desalojado); //Encola el proceso desalojado en READY
     log_debug(logger, "## (<%d>) - Desalojado por algoritmo SJF/SRT", pcb_desalojado->pid);
@@ -25,7 +27,7 @@ void dispatch(t_PCB* proceso_a_ejecutar, cpu_conexion_t* cpu_recibida) {
 
         cpu->proceso_ejecutando = proceso_a_ejecutar; //Asigno el proceso a la CPU
         temporal_stop(proceso_a_ejecutar->MT[READY]); //Detengo el timer de READY
-        proceso_a_ejecutar->status = "EXEC";
+        proceso_a_ejecutar->estado = EXEC;
         proceso_a_ejecutar->ME[EXEC]++; //Aumento la metrica de estado EXEC
         
     }
@@ -140,7 +142,7 @@ t_list* calcular_tiempos_restantes(){
         cpu = list_get(lista_cpu_activas,i);
         if(cpu->proceso_ejecutando != NULL){
             tiempo_restante_proceso = malloc(sizeof(t_tiempo_restante_proceso));
-            tiempo_restante_proceso->tiempo_restante = temporal_gettime(cpu->proceso_ejecutando->estimacion_rafaga);
+            tiempo_restante_proceso->tiempo_restante = temporal_gettime(cpu->proceso_ejecutando->timer_ultima_rafaga);
             tiempo_restante_proceso->pid = cpu->proceso_ejecutando->pid;
             list_add(lista_tiempos_restantes,tiempo_restante_proceso);
         }
@@ -166,7 +168,7 @@ void planificar_sjf_con_desalojo(){
         t_tiempo_restante_proceso* tiempo_b = (t_tiempo_restante_proceso*) b;
         return tiempo_a->tiempo_restante > tiempo_b->tiempo_restante ? tiempo_a:tiempo_b;
     };
-
+    cpu_conexion_t* cpu_liberada = NULL;
     while(1){
         sem_wait(&sem_proceso_en_READY); //Espera a que haya al menos un proceso en READY
         
@@ -177,18 +179,19 @@ void planificar_sjf_con_desalojo(){
         if(!hay_cpu_libre()) {
             t_list* lista_tiempos_restantes = calcular_tiempos_restantes();
             //Obtener menor tiempo restante y tiempo restante mas alto
-            t_tiempo_restante_proceso* menor_tiempo = list_get_minimun(lista_tiempos_restantes,(void*) tiempo_restante_minimo);
+            t_tiempo_restante_proceso* menor_tiempo = list_get_minimum(lista_tiempos_restantes,(void*) tiempo_restante_minimo);
             t_tiempo_restante_proceso* mayor_tiempo =list_get_maximum(lista_tiempos_restantes,(void*) tiempo_restante_maximo);
             if(proceso_a_ejecutar->estimacion_rafaga < menor_tiempo->tiempo_restante){
-                t_PCB* pcb = buscar_PCB(mayor_tiempo->pid);
-                desalojar_proceso_en_ejecucion(pcb->cpu_asignada); //Desalojo proceso con tiempo restante mas alto
+                t_PCB* pcb_a_desalojar = buscar_PCB(mayor_tiempo->pid);
+                cpu_liberada = pcb_a_desalojar->cpu_asignada;
+                desalojar_proceso_en_ejecucion(pcb_a_desalojar->cpu_asignada); //Desalojo proceso con tiempo restante mas alto
             }
             //Eliminar lista de tiempos restantes
             list_clean_and_destroy_elements(lista_tiempos_restantes,(void*) free); //Libero y elimino el primer elemento hasta vaciar la lista
             list_destroy(lista_tiempos_restantes);
         }
 
-        dispatch(proceso_a_ejecutar,NULL); //Dispatch del proceso a la CPU
+        dispatch(proceso_a_ejecutar,cpu_liberada); //Dispatch del proceso a la CPU
         log_debug(logger, "Se hace dispatch del proceso con PID %d", proceso_a_ejecutar->pid);
     }
 } 
@@ -217,7 +220,7 @@ void crear_hilo_planificador_corto_plazo(){
     log_debug(logger, "Hilo de planificador corto plazo creado");
 }
 
-const char* nombre_estado_proceso(t_PCB* pcb) {
+char* nombre_estado_proceso(t_PCB* pcb) {
     //Devuelve el nombre del estado del proceso
     switch (pcb->estado) {
         case NEW: return "NEW";

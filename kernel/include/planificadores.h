@@ -1,7 +1,10 @@
 #ifndef PLANIFICADORES_H_
 #define PLANIFICADORES_H_
 
-#include "kernel.h"
+#include <commons/collections/list.h>
+//Forward declarations para evitar include de kernel.h
+typedef struct t_PCB t_PCB;
+typedef struct cpu_conexion_t cpu_conexion_t;
 
 typedef struct {
     int pid;
@@ -77,7 +80,7 @@ void desalojar_proceso_en_ejecucion(cpu_conexion_t* cpu);
 //Encola un proceso en READY
 void encolar_proceso_en_READY(t_PCB* pcb); 
 //Devuelve el nombre del estado del proceso
-const char* nombre_estado_proceso(t_PCB* pcb); 
+char* nombre_estado_proceso(t_PCB* pcb); 
 
 //------------------------ VARIABLES GLOBALES ------------------------//
 

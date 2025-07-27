@@ -14,6 +14,8 @@
 #include "../../utils/include/init.h"
 #include "../../utils/include/server.h"
 #include "declaraciones.h"
+#include "conexiones.h"
+#include "procesos.h"
 
 //ESTRUCTURAS
 typedef struct

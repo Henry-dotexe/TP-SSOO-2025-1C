@@ -1,4 +1,5 @@
 #include "../include/planificadores.h"
+#include "../include/kernel.h"
 
 /*------------------ Funciones de procesos -------------------*/
 
@@ -87,7 +88,6 @@ void encolar_proceso_en_READY(t_PCB* pcb) {
 
 void encolar_proceso_en_SUSPENDED_READY(t_PCB* pcb) {
     //Encola un proceso en SUSPENDED_READY
-    char* estado_actual = nombre_estado_proceso(pcb); 
     log_info(logger, "## (<%d>) Pasa del estado SUSPENDED BLOCKED al estado SUSPENDED READY", pcb->pid);
     
     //Actualizo las metricas de estado y tiempo
@@ -188,18 +188,16 @@ t_PCB* planificar_fifo_largo(){
 }
 
 t_PCB* planificar_pmcp_largo(){
-    if(!list_is_empty(cola_NEW)){
-        list_sort(cola_NEW, (void*) comparar_pcb_por_size); //Ordena la cola NEW por size de proceso ascendente
-        pthread_mutex_lock(&mutex_cola_NEW);
-        t_PCB* pcb = list_remove(cola_NEW, 0); //Saco el primer PCB (proceso mas chico despues de ordenar)
-        pthread_mutex_unlock(&mutex_cola_NEW);
-        return pcb;
-    }
+    list_sort(cola_NEW, (void*) comparar_pcb_por_size); //Ordena la cola NEW por size de proceso ascendente
+    pthread_mutex_lock(&mutex_cola_NEW);
+    t_PCB* pcb = list_remove(cola_NEW, 0); //Saco el primer PCB (proceso mas chico despues de ordenar)
+    pthread_mutex_unlock(&mutex_cola_NEW);
+    return pcb;
 }
 
 t_PCB* buscar_PCB(int pid){ 
     //Busca el PCB en la lista de procesos
-    void buscar_pcb_por_pid(void* elemento){
+    bool buscar_pcb_por_pid(void* elemento){
         t_PCB* pcb = (t_PCB*) elemento;
         return pcb->pid == pid;
     };
@@ -219,8 +217,11 @@ int solicitar_creacion_proceso_a_memoria(t_PCB* pcb){
     eliminar_paquete(paquete); 
 
     int respuesta;
-    recv(fd_memoria, &respuesta, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria
-
+    int bytes_recibidos = recv(fd_memoria, &respuesta, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria
+    if(bytes_recibidos <= 0) {
+        log_error(logger, "Error al recibir respuesta de memoria sobre cracion del proceso <%d>", pcb->pid);
+        respuesta = 0; //Si hubo error, se considera que no se pudo crear el proceso
+    }
     close(fd_memoria); //Cierro la conexion con memoria
 
     return respuesta; 
@@ -234,9 +235,17 @@ void avisar_finalizacion_proceso(int pid){
     enviar_paquete(paquete, fd_memoria); //Envio el paquete a memoria
     eliminar_paquete(paquete); //Libero el paquete
     int respuesta;
-    recv(fd_memoria, &respuesta, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria sobre eliminacion de proceso
-    close(fd_memoria); 
+    int bytes_recibidos = recv(fd_memoria, &respuesta, sizeof(int), MSG_WAITALL); //Espera la respuesta de memoria sobre eliminacion de proceso
+    if(bytes_recibidos <= 0) {
+        log_error(logger, "Error al recibir respuesta de memoria sobre finalizacion del proceso <%d>", pid);
+        respuesta = 0; //Si hubo error, se considera que no se pudo hacer el
+    }
+    if(respuesta == 1){
+        log_debug(logger,"Proceso <%d> finalizado por modulo de memoria",pid);
+    }
+
     sem_post(&sem_proceso_finalizado_en_memoria); //Habilito que el PCB se elimine en hilo de terminacion
+    close(fd_memoria); 
 }
 
 void eliminar_proceso(int pid){
@@ -252,6 +261,7 @@ void eliminar_proceso(int pid){
     for(int i = 0; i < 7; i++) { //Libero los timers de estado
         temporal_destroy(pcb->MT[i]);
     }
+    temporal_destroy(pcb->timer_ultima_rafaga);
 
     free(pcb);
     log_debug(logger, "Se ha eliminado el proceso <%d> de la lista de procesos activos y se libero su PCB",pcb->pid);
@@ -325,7 +335,7 @@ void iniciar_procesos(){
 
 void terminar_procesos(){ 
     //Funcion para hilo de planificador largo plazo que finaliza los procesos en cola EXIT
-
+    int MT[7];
     while(1){
         sem_wait(&sem_proceso_terminado); //Espera a que haya un proceso en cola EXIT
         sem_wait(&sem_proceso_finalizado_en_memoria); //Espera a que la memoria finalice el proceso de su lado
@@ -335,8 +345,10 @@ void terminar_procesos(){
         pthread_mutex_unlock(&mutex_proceso_terminado);
 
         temporal_stop(pcb->MT[EXIT]); 
-
-        log_info(logger, "## (<%d>) - Métricas de estado: NEW (%d) (%f), READY (%d) (%f), EXEC (%d) (%f), BLOCKED (%d) (%f), SUSPENDED BLOCKED (%d) (%f), SUSPENDED READY (%d) (%f)",pcb->pid,pcb->ME[0],pcb->MT[0],pcb->ME[1],pcb->MT[1],pcb->ME[2],pcb->MT[2],pcb->ME[3],pcb->MT[3],pcb->ME[4],pcb->MT[4],pcb->ME[5],pcb->MT[5],pcb->ME[6],pcb->MT[6]);
+        for(int i=0;i<7;i++){
+            MT[i] = temporal_gettime(pcb->MT[i]);
+        }
+        log_info(logger, "## (<%d>) - Métricas de estado: NEW (%d) (%d), READY (%d) (%d), EXEC (%d) (%d), BLOCKED (%d) (%d), SUSPENDED BLOCKED (%d) (%d), SUSPENDED READY (%d) (%d), EXIT (%d) (%d)",pcb->pid,pcb->ME[0],MT[0],pcb->ME[1],MT[1],pcb->ME[2],MT[2],pcb->ME[3],MT[3],pcb->ME[4],MT[4],pcb->ME[5],MT[5],pcb->ME[6],MT[6]);
         log_info(logger, "## (<%d>) - Finaliza el proceso", pcb->pid);
         
         eliminar_proceso(pcb->pid); //Elimina el proceso de la lista de procesos activos y libera el PCB con sus variables dinamicas

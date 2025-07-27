@@ -10,14 +10,15 @@
 #include<readline/readline.h>
 #include<unistd.h>
 #include <semaphore.h>
+#include <pthread.h>
 
 typedef enum {
 
 	//CPU - Kernel (Syscalls)
-    INIT_PROC, //Dos parametros: nombre_archivo y tam_proceso_memoria. Solicita creacion de proceso al kernel y el proceso que la invoca sigue ejecutando.
-    EXIT, //Sin Parametros. Finaliza el proceso que la invoca.
-    DUMP_MEMORY, //Un parametro: PID_proceso. Solicita dump del proceso ejecutando a la memoria.
-    IO, //Dos parametros: nombre_modulo_IO y tiempo_ms. Solicita el uso de un modulo IO en particular por un tiempo en ms.
+    SYSCALL_INIT_PROC, //Dos parametros: nombre_archivo y tam_proceso_memoria. Solicita creacion de proceso al kernel y el proceso que la invoca sigue ejecutando.
+    SYSCALL_EXIT, //Sin Parametros. Finaliza el proceso que la invoca.
+    SYSCALL_DUMP_MEMORY, //Un parametro: PID_proceso. Solicita dump del proceso ejecutando a la memoria.
+    SYSCALL_IO, //Dos parametros: nombre_modulo_IO y tiempo_ms. Solicita el uso de un modulo IO en particular por un tiempo en ms.
 	
     //CPU - Memoria //TODO Revisar codigos necesarios para esta conexion
 	SOLICITUD_INSTRUCCION,

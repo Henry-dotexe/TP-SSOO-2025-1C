@@ -10,8 +10,9 @@
 #include <commons/temporal.h>
 #include "planificadores.h"
 #include "declaraciones.h"
-typedef struct
-{
+
+typedef struct cpu_conexion_t cpu_conexion_t; //Declaracion temprana para poder definir t_PCB
+typedef struct{
     char* ip_memoria;
     char* puerto_memoria;
     char* puerto_escucha_dispatch;
@@ -22,6 +23,7 @@ typedef struct
     float alfa;
     int tiempo_suspension;
     char* log_level;
+    float estimacion_inicial;
 } t_config_kernel;
 
 typedef enum {
@@ -42,7 +44,7 @@ typedef struct t_PCB{
     int size_proceso; // Size del proceso en bytes. Se usa para algoritmo PMCP y conexiones con memoria
     char* nombre_archivo;
     cpu_conexion_t* cpu_asignada; //Referencia a la CPU que esta ejecutando el proceso.
-    t_temporal timer_ultima_rafaga; //Timer de ultima ejecucion. Se usa para estimar la duracion de la proxima rafaga de CPU
+    t_temporal* timer_ultima_rafaga; //Timer de ultima ejecucion. Se usa para estimar la duracion de la proxima rafaga de CPU
     float estimacion_rafaga; //Estimacion de la duracion de la proxima rafaga de CPU. Se usa para algoritmo SJF
 }t_PCB;
 
@@ -53,7 +55,7 @@ typedef enum {
     IO_LIBRE,
     IO_OCUPADA
 } t_estado_dispositivo;
-typedef struct {
+typedef struct cpu_conexion_t{
     int id_cpu;
     int socket_dispatch;
     int socket_interrupt;
@@ -101,8 +103,8 @@ void* aceptar_interrupt(void* _); //Funcion para hilo que escucha el socket de i
 cpu_conexion_t* buscar_o_crear_cpu(int id_cpu); //Busca una CPU en la lista de CPU activas. Si no existe, la crea. Retorna la CPU encontrada o creada.
 void registrar_cpu(cpu_conexion_t* cpu); //Marca la CPU como registrada si tiene los dos sockets y la agrega a la lista de CPU activas
 void crear_hilo_atencion_cpu(cpu_conexion_t* cpu); //Recibe CPU creada y crea hilo para atenderla
-static void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
-const char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
+void atender_CPU(void* arg); //Contiene la logica para ejecutar syscalls mediante lo recibido del CPU.
+char* nombre_operacion(op_code operacion); //Retorna el nombre de la operacion segun la syscall recibida
 //Busca una CPU libre para hacer el dispatch. Retorna NULL si no hay ninguna.
 cpu_conexion_t* buscar_cpu_libre(); 
 bool hay_cpu_libre(); //Retorna true si hay al menos una CPU libre

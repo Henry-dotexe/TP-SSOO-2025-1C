@@ -148,11 +148,15 @@ void atender_kernel(void* arg) {
         case CREAR_PROCESO:
             int size_proceso = *(int*)list_get(lista_parametros, 1);
             char* nombre_archivo = *(char**)list_get(lista_parametros, 2);
-            //peticion_creacion_proceso(pid,size_proceso);
+            inicializar_proceso(pid,size_proceso,nombre_archivo);
+            //TODO Respuesta positiva o negativa al kernel
             break;
 
         case FINALIZAR_PROCESO:
-            //peticion_finalizacion_proceso(pid);
+            //t_proceso* proceso = buscar_proceso(pid); //buscar proceso por pid
+            //finalizar_proceso(proceso);
+            int respuesta = 1; //Proceso finalizado correctamente
+            send(socket_kernel, &respuesta,sizeof(int),0);
             break;
         
         case HACER_DUMP:

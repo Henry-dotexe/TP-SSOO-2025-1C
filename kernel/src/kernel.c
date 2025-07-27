@@ -85,17 +85,14 @@ void cargar_configuracion(char* path) {
 }
 
 void destruir_listas(){
-    void liberar_elemento(void* elemento) {
-        free(elemento);
-    };
     //FIXME Completar liberacion de listas segun avance desarrollo. Considerar liberacion de sub-listas en caso de haberlas.
-    list_destroy_and_destroy_elements(lista_cpu_activas, liberar_elemento);
-    list_destroy_and_destroy_elements(lista_io_activas, liberar_elemento);
-    list_destroy_and_destroy_elements(lista_PCB, liberar_elemento);
-    list_destroy_and_destroy_elements(cola_NEW, liberar_elemento);
-    list_destroy_and_destroy_elements(cola_READY, liberar_elemento);
-    list_destroy_and_destroy_elements(cola_BLOCKED, liberar_elemento);
-    list_destroy_and_destroy_elements(cola_SUSPENDED_BLOCKED, liberar_elemento);
-    list_destroy_and_destroy_elements(cola_SUSPENDED_READY, liberar_elemento);
+    list_destroy_and_destroy_elements(lista_cpu_activas, free);
+    list_destroy_and_destroy_elements(lista_io_activas, free);
+    list_destroy_and_destroy_elements(lista_PCB, free);
+    list_destroy_and_destroy_elements(cola_NEW, free);
+    list_destroy_and_destroy_elements(cola_READY, free);
+    list_destroy_and_destroy_elements(cola_BLOCKED, free);
+    list_destroy_and_destroy_elements(cola_SUSPENDED_BLOCKED, free);
+    list_destroy_and_destroy_elements(cola_SUSPENDED_READY, free);
 }
 
