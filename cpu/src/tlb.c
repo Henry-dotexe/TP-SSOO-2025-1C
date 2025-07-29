@@ -1,6 +1,6 @@
-#include "../include/tlb.h"
+#include "../include/cpu.h"
 
-t_tlb_entrada* inicializar_tabla_tlb() {
+t_tlb_entrada* tabla_tlb_inicializar() {
     if (!tlb_habilitada()) return NULL;
     
     t_tlb_entrada* tabla_tlb = malloc(sizeof(t_tlb_entrada) * valores_cpu.entradas_tlb);
@@ -21,7 +21,7 @@ t_tlb_entrada* inicializar_tabla_tlb() {
 void tabla_tlb_destroy(t_tlb_entrada* tabla_tlb) {
     for (int i = 0; i < valores_cpu.entradas_tlb; i++) {
         if (tabla_tlb[i].condicion_reemplazo != NULL) {
-            temporaldestroy(tabla_tlb[i].condicion_reemplazo);
+            temporal_destroy(tabla_tlb[i].condicion_reemplazo);
         }
     }
     if (tabla_tlb != NULL) {

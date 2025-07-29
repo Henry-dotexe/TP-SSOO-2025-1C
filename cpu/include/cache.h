@@ -1,7 +1,9 @@
+/*
 #ifndef CACHE_H_
 #define CACHE_H_
 
 #include "cpu.h"
+#include <stdbool.h>
 
 typedef struct {
     int pagina;
@@ -11,12 +13,11 @@ typedef struct {
     bool bit_ptr;           // para iterar
 } t_cache_entrada;
 
-
 t_cache_entrada* tabla_cache_inicializar();
 
 void tabla_cache_destroy(t_cache_entrada* tabla_cache, int cantidad_niveles, int entradas_por_tabla, int tamanio_pagina);
 
-/* t_cache_entrada* cache_entrada_create(int pagina, char* contenido, bool bit_uso, bool bit_mod, bool bit_ptr); */
+//t_cache_entrada* cache_entrada_create(int pagina, char* contenido, bool bit_uso, bool bit_mod, bool bit_ptr);
 
 bool cache_habilitada();
 
@@ -46,3 +47,4 @@ int paso_uno(t_cache_entrada* tabla_cache);
 int paso_dos(t_cache_entrada* tabla_cache);
 
 #endif
+*/

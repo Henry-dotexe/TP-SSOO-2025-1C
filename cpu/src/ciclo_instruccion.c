@@ -1,4 +1,4 @@
-#include "../include/ciclo_instruccion.h"
+#include "../include/cpu.h"
 
 // FETCH: pide la instrucción a MEMORIA usando el PC
 t_list* fetch() {
@@ -7,8 +7,7 @@ t_list* fetch() {
     solicitar_instruccion_a_memoria();
 
     if (recv(fd_memoria, &cod_op, sizeof(op_code), MSG_WAITALL) != SOLICITUD_INSTRUCCION) {
-        log_warning(logger, "Memoria no envio una INSTRUCCION", LOG_LEVEL_WARNING);
-        return;
+        log_warning(logger, "Memoria no envio una INSTRUCCION: %d", LOG_LEVEL_WARNING);
     }
 
     t_list* lista_instruccion = recibir_paquete(fd_memoria);
@@ -22,7 +21,7 @@ t_instruccion* decode(t_list* lista_instruccion) {
     t_instruccion* instruccion = malloc(sizeof(t_instruccion));
 
     instruccion->arg1 = list_get(lista_instruccion, 1);
-    instruccion->arg2 = ist_get(lista_instruccion, 2);
+    instruccion->arg2 = list_get(lista_instruccion, 2);
     instruccion->requiere_traduccion = false;
 
     if (strcmp(tipo_instruccion, "NOOP") == 0) {
@@ -122,7 +121,7 @@ void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int can
             
             if( tabla_cache[pos].bit_mod ) {
                 actualizar_cache_entrada_en_memoria(&tabla_cache[pos], direccion_fisica);
-                log_info("PID: %d - Memory Update - Página: %d - Frame: %d", PID, numero_pagina, marco);
+                log_info(logger, "PID: %d - Memory Update - Página: %d - Frame: %d", PID, numero_pagina, marco);
             }
 
             /* Se modifica el contenido segun arg2 de instruccion, para escribirlo en cache */
@@ -142,7 +141,7 @@ void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int can
                 send(fd_memoria, &direccion_fisica, sizeof(direccion_fisica), 0);
                 send(fd_memoria, &instruccion->arg2, tamanio_pagina, 0);
 
-                log_info("PID: %d - Acción: WRITE - Dirección Física: %d - Valor: %s", PID, direccion_fisica, (char*) instruccion->arg2);
+                log_info(logger, "PID: %d - Acción: WRITE - Dirección Física: %d - Valor: %s", PID, direccion_fisica, (char*) instruccion->arg2);
             }
         }
         
@@ -150,7 +149,7 @@ void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int can
         if (instruccion->tipo == READ) {
             char* contenido_a_leer = obtener_contenido_a_leer(contenido, *(int*) instruccion->arg2, desplazamiento);
 
-            log_info("PID: %d - Acción: READ - Dirección Física: %d - Valor: %s", PID, direccion_fisica, contenido_a_leer);
+            log_info(logger, "PID: %d - Acción: READ - Dirección Física: %d - Valor: %s", PID, direccion_fisica, contenido_a_leer);
         }
     }
 }
@@ -164,31 +163,31 @@ void execute(t_instruccion* instruccion) {
             break;
 
         case GOTO:
-            log_info(logger, "## PID: %d - Ejecutando: GOTO - %d", PID, instruccion->arg1);
+            log_info(logger, "## PID: %d - Ejecutando: GOTO - %d", PID, *(int*)instruccion->arg1);
             PC = *(int*) instruccion->arg1;
             break;
 
         case SYSCALL_IO: 
-            log_info(logger, "## PID: %d - Ejecutando: IO - %s, %d", PID, instruccion->arg1, instruccion->arg2);
-            syscall(instruccion);
+            log_info(logger, "## PID: %d - Ejecutando: IO - %s, %d", PID, (char*)instruccion->arg1, *(int*)instruccion->arg2);
+            enviar_syscall_kernel(instruccion);
             PC++;
             break;
 
         case SYSCALL_INIT_PROC: 
-            log_info(logger, "## PID: %d - Ejecutando: INIT_PROC - %s, %d", PID, instruccion->arg1, instruccion->arg2);
-            syscall(instruccion);
+            log_info(logger, "## PID: %d - Ejecutando: INIT_PROC - %s, %d", PID, (char*)instruccion->arg1, *(int*)instruccion->arg2);
+            enviar_syscall_kernel(instruccion);
             PC++;
             break;
 
         case SYSCALL_DUMP_MEMORY:
             log_info(logger, "## PID: %d - Ejecutando: DUMP_MEMORY", PID);
-            syscall(instruccion);
+            enviar_syscall_kernel(instruccion);
             PC++;
             break;
 
         case SYSCALL_EXIT: 
             log_info(logger, "## PID: %d - Ejecutando: EXIT", PID);
-            syscall(instruccion);
+            enviar_syscall_kernel(instruccion);
             PC++;
             break;
 

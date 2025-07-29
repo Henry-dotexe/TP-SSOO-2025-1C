@@ -10,6 +10,7 @@
         "semaphore.h": "c",
         "socket.h": "c",
         "stdbool.h": "c",
-        "conexiones.h": "c"
+        "conexiones.h": "c",
+        "ciclo_instruccion.h": "c"
     }
 }

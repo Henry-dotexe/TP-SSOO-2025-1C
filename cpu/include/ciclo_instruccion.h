@@ -1,4 +1,7 @@
+/*
 #include "cpu.h"
+//#include "cache.h"
+//#include "tlb.h"
 
 t_list* fetch();
 
@@ -9,4 +12,5 @@ void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int can
 void execute(t_instruccion* instruccion);
 
 bool check_interrupt();
+*/
 

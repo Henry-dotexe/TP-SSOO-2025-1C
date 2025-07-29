@@ -1,4 +1,4 @@
-#include "../include/conexiones.h"
+#include "../include/cpu.h"
 
 void solicitar_instruccion_a_memoria() {
     t_paquete* solicitud_instruccion = crear_paquete(SOLICITUD_INSTRUCCION);
@@ -17,7 +17,7 @@ int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas
     t_paquete* solicitud_entrada = crear_paquete(SOLICITUD_MARCO); //FIXME: poner el op_code que corresponde
 
     for (int nivel = 1; nivel <= cantidad_niveles; nivel++) {
-        int entrada_nivel = floor(nro_pagina / pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
+        int entrada_nivel = (nro_pagina / (int)pow(entradas_por_tabla, cantidad_niveles - nivel)) % entradas_por_tabla;
         agregar_a_paquete(solicitud_entrada, &entrada_nivel, sizeof(int));
     }
 
@@ -46,12 +46,12 @@ void enviar_contexto_a_kernel() {
 */
 
 // SYSCALL: envía la instrucción al Kernel para su procesamiento
-void syscall(t_instruccion* instruccion) {
+void enviar_syscall_kernel(t_instruccion* instruccion) {
     t_paquete* p_syscall = crear_paquete(instruccion->tipo);
     
-    agregar_a_paquete(p_syscall, PID, sizeof(PID));
+    agregar_a_paquete(p_syscall, &PID, sizeof(PID));
     if (instruccion->tipo == SYSCALL_IO || instruccion->tipo == SYSCALL_DUMP_MEMORY) {
-        agregar_a_paquete(p_syscall, PC, sizeof(PC));
+        agregar_a_paquete(p_syscall, &PC, sizeof(PC));
     }
     agregar_a_paquete(p_syscall, instruccion->arg1, sizeof(instruccion->arg1));
     agregar_a_paquete(p_syscall, instruccion->arg2, sizeof(instruccion->arg2));
@@ -62,20 +62,18 @@ void syscall(t_instruccion* instruccion) {
     eliminar_paquete(p_syscall);
 }
 
-t_list* recibir_proceso_kernel(int pid, int pc) {
+t_list* recibir_proceso_kernel() {
     op_code cod_op;
     if(recv(fd_kernel_dispatch, &cod_op, sizeof(op_code), MSG_WAITALL) != CPU_DISPATCH) {
         log_error(logger, "Error al recibir proceso de Kernel");
-        return -1;
     }
     return recibir_paquete(fd_kernel_dispatch);
 }
 
-t_list* recibir_configuracion_mmu(int tamanio_pagina, int entradas_por_tabla, int cantidad_niveles) {
+t_list* recibir_configuracion_mmu() {
     op_code cod_op;
     if(recv(fd_kernel_dispatch, &cod_op, sizeof(op_code), MSG_WAITALL) != MMU_CONFIG) {
         log_error(logger, "Error al recibir configuracion de MMU");
-        return -1;
     }
     return recibir_paquete(fd_memoria);
 }

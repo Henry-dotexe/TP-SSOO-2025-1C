@@ -8,13 +8,21 @@
     - Mandar PID a memoria en las comunicaciones
     */
 
+t_config_cpu valores_cpu; 
+t_config* config = NULL;
+t_log* logger = NULL;
+int fd_memoria = -1;
+int fd_kernel_dispatch = -1;
+int fd_kernel_interrupt = -1;
+int PID = -1;
+
 int main(int argc, char* argv[]) {
     /*----------------------------------- INICIO ----------------------------------------*/
     int identificador = atoi(argv[1]);
     cargar_configuracion("../cpu.config");
 
-    char* path_log; 
-    char* descripcion_log;
+    char path_log[17]; 
+    char descripcion_log[13];
     sprintf(path_log, "../log_cpu_%d.log", identificador); // concatena texto y numeros
     sprintf(descripcion_log, "Modulo CPU %d", identificador); // concatena texto y numeros
     logger = iniciar_logger(path_log, descripcion_log, valores_cpu.log_level);
@@ -36,10 +44,10 @@ int main(int argc, char* argv[]) {
     /* PID Y PC ESTAN DEFINIDAS GLOBALMENTE */
 
     t_list* configuracion_mmu = recibir_configuracion_mmu();
-    int tamanio_pagina = list_get(configuracion_mmu, 0);
-    int cantidad_niveles = list_get(configuracion_mmu, 1);
+    int tamanio_pagina = *(int*)list_get(configuracion_mmu, 0);
+    int cantidad_niveles = *(int*)list_get(configuracion_mmu, 1);
     // TODO: chequear que memoria envie los datos que necesitamos para la config de mmu
-    int entradas_por_tabla = list_get(configuracion_mmu, 2);
+    int entradas_por_tabla = *(int*)list_get(configuracion_mmu, 2);
 
     /* CICLO DE INSTRUCCION - INICIO */
     while(1) {
@@ -53,8 +61,8 @@ int main(int argc, char* argv[]) {
 	    // CHECK INTERRUPT - FIN
 
         t_list* proceso_kernel = recibir_proceso_kernel();
-        PID = list_get(proceso_kernel, 0);
-        PC  = list_get(proceso_kernel, 1); 
+        PID = *(int*)list_get(proceso_kernel, 0);
+        PC  = *(int*)list_get(proceso_kernel, 1); 
 
         //recv(fd_kernel_dispatch, &PID, sizeof(PID), MSG_WAITALL);
         //recv(fd_kernel_dispatch, &PC, sizeof(PC), MSG_WAITALL);
@@ -74,9 +82,9 @@ int main(int argc, char* argv[]) {
             log_debug(logger, "[EXECUTE] Requiere traducción de dirección lógica a física");
             
             if (instruccion->tipo == WRITE) {
-                log_info(logger, "## PID: %d - Ejecutando: WRITE - %d, %s", PID, instruccion->arg1, instruccion->arg2);
+                log_info(logger, "## PID: %d - Ejecutando: WRITE - %d, %s", PID, *(int*)instruccion->arg1, (char*)instruccion->arg2);
             } else {
-                log_info(logger, "## PID: %d - Ejecutando: READ - %d, %d", PID, instruccion->arg1, instruccion->arg2);
+                log_info(logger, "## PID: %d - Ejecutando: READ - %d, %d", PID, *(int*)instruccion->arg1, *(int*)instruccion->arg2);
             }
             execute_ReadOrWrite(instruccion, tamanio_pagina, cantidad_niveles, entradas_por_tabla, tabla_cache, tabla_tlb);
         }
@@ -88,7 +96,7 @@ int main(int argc, char* argv[]) {
     /* CICLO DE INSTRUCCION - FIN */
 
     /* Fin de programa */
-    tabla_cache_destroy(tabla_cache, cantidad_niveles, entradas_por_tabla, tamanio_pagina);
+    tabla_cache_destroy(tabla_cache, tabla_tlb, cantidad_niveles, entradas_por_tabla, tamanio_pagina);
     tabla_tlb_destroy(tabla_tlb);
 
     list_destroy_and_destroy_elements(configuracion_mmu, free);
@@ -101,7 +109,6 @@ int main(int argc, char* argv[]) {
 /// ---------------------------------------------------------------------------------------------------------------- ///
 /// ------------------------------------------------ FIN DEL MAIN -------------------------------------------------- ///
 /// ---------------------------------------------------------------------------------------------------------------- ///
-
 
 /* ----- Cargar configuracion ------ */
 void cargar_configuracion(char* path) { 
@@ -152,7 +159,7 @@ int obtener_marco(t_tlb_entrada* tabla_tlb, int numero_pagina, int cantidad_nive
     if (tlb_entrada_hit(tabla_tlb, numero_pagina)) {
         log_info(logger, "PID: %d - TLB HIT - Pagina: %d", PID, numero_pagina);
         t_tlb_entrada* tlb_entrada = tlb_entrada_econtrar_por_numero_pagina(tabla_tlb, numero_pagina);
-        if (valores_cpu.reemplazo_tlb == "LRU") {
+        if (strcmp(valores_cpu.reemplazo_tlb,"LRU") == 0) {
             temporal_destroy(tlb_entrada->condicion_reemplazo);
             tlb_entrada->condicion_reemplazo = temporal_create();
         }
@@ -174,17 +181,18 @@ int obtener_marco(t_tlb_entrada* tabla_tlb, int numero_pagina, int cantidad_nive
 }
 
 char* obtener_contenido_a_escribir(char* contenido_viejo , char* contenido_nuevo, int desplazamiento) {
-    char contenido_a_escribir[65];
+    static char contenido_a_escribir[65];
     strncpy(contenido_a_escribir, contenido_viejo, sizeof(contenido_a_escribir));
     int i = 0;
 
-    for (desplazamiento; desplazamiento < 64; desplazamiento++) {
+    while (desplazamiento < 64) {
         if (i < strlen(contenido_nuevo)) {
             contenido_a_escribir[desplazamiento] = contenido_nuevo[i];
             i++;
         } else {
             contenido_a_escribir[desplazamiento] = '\0';
         }
+        desplazamiento++;
     }
     contenido_a_escribir[64] = '\0';
 
@@ -192,7 +200,7 @@ char* obtener_contenido_a_escribir(char* contenido_viejo , char* contenido_nuevo
 }
 
 char* obtener_contenido_a_leer(char* contenido, int tamanio, int desplazamiento) {
-    char contenido_a_leer[65];
+    static char contenido_a_leer[65];
     for (int i = 0; i < 64; i++) {
         if (i < tamanio) {
             contenido_a_leer[i] = contenido[desplazamiento + i];
@@ -201,6 +209,7 @@ char* obtener_contenido_a_leer(char* contenido, int tamanio, int desplazamiento)
         }
     }
     contenido_a_leer[64] = '\0';
+
     return contenido_a_leer;
 }
 
