@@ -3,7 +3,10 @@
 
 #include "../../utils/include/init.h"
 #include "../../utils/include/cliente.h"
-#include "declaraciones.h"
+#include "cache.h"
+#include "tlb.h"
+#include "conexiones.h"
+#include "ciclo_instruccion.h"
 
 typedef struct { // Archivo de configuracion del cpu
     char* ip_memoria;
@@ -21,7 +24,7 @@ typedef struct { // Archivo de configuracion del cpu
 
 // CICLO DE INSTRUCCION - INICIO
 typedef struct { // Representación de una instrucción interpretada
-    tipo_instruccion tipo;
+    op_code tipo;
     void* arg1;
     void* arg2;
     bool requiere_traduccion;
@@ -31,8 +34,8 @@ typedef struct { // Representación de una instrucción interpretada
 t_log* logger;
 t_config* config;
 t_config_cpu valores_cpu;
-int32_t PC; 
-int32_t PID;
+int PC; 
+int PID;
 
 int fd_kernel_dispatch;
 int fd_kernel_interrupt;
@@ -40,27 +43,17 @@ int fd_memoria;
 
 void cargar_configuracion(char* path);
 
-t_list* fetch();
-
-t_instruccion* decode(t_list* paquete_instruccion);
-
-void execute_ReadOrWrite(t_instruccion* instruccion, int tamanio_pagina, int cantidad_niveles, int entradas_por_tabla, t_cache_entrada* tabla_cache, t_tlb_entrada* tabla_tlb);
-
-void execute(t_instruccion* instruccion);
-
-bool check_interrupt();
-
-// void enviar_contexto_a_kernel();
-
-// void syscall(t_instruccion* instruccion);
+void destruir_listas(t_list* lista_instruccion, t_list* proceso_kernel);
 
 int calcular_numero_pagina(t_instruccion* instruccion, int tamanio_pagina);
 
 int calcular_desplazamiento(t_instruccion* instruccion, int tamanio_pagina);
 
-int consultar_marco_a_memoria(int nro_pagina, int cantidad_niveles, int entradas_por_tabla);
-
 int obtener_marco(t_tlb_entrada* tabla_tlb, int numero_pagina, int cantidad_niveles, int entradas_por_tabla);
+
+char* obtener_contenido_a_escribir(char* contenido_viejo , char* contenido_nuevo, int desplazamiento);
+
+char* obtener_contenido_a_leer(char* contenido, int tamanio, int desplazamiento);
 
 int mmu(int marco, int tamanio_pagina, int desplazamiento);
 

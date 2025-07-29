@@ -8,6 +8,8 @@
         "temporal.h": "c",
         "config.h": "c",
         "semaphore.h": "c",
-        "socket.h": "c"
+        "socket.h": "c",
+        "stdbool.h": "c",
+        "conexiones.h": "c"
     }
 }

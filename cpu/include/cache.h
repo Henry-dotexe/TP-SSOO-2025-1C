@@ -32,7 +32,7 @@ int cache_entrada_reemplazo_algoritmo(t_cache_entrada* tabla_cache);
 
 int cache_entrada_reemplazo_desocupada(t_cache_entrada* tabla_cache);
 
-void cache_entrada_reemplazar(t_cache_entrada* tabla_cache, int pagina, char* contenido, tipo_instruccion tipo , int pos);
+void cache_entrada_reemplazar(t_cache_entrada* tabla_cache, int pagina, char* contenido, op_code tipo , int pos);
 
 void actualizar_cache_entrada_en_memoria(t_cache_entrada* cache_entrada, int direccion_fisica);
 

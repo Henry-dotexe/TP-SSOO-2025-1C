@@ -25,9 +25,11 @@ typedef enum {
 	INTERRUPCION,
 	SOLICITUD_CONTEXTO,
 	GUARDAR_CONTEXTO,
-    ENVIAR_CONTEXTO,               
+    ENVIAR_CONTEXTO,
+    MMU_CONFIG,
+    SOLICITUD_MARCO, //10             
     // ENVIAR_INSTR,
-    LECTURA_MEMORIA, //10
+    LECTURA_MEMORIA, 
     ESCRITURA_MEMORIA,
     LECTURA_PAGINA,
     ACTUALIZACION_PAGINA,
@@ -38,11 +40,11 @@ typedef enum {
     CREAR_PROCESO,
     HACER_DUMP,
     OK_FIN_DUMP,
-    ERROR_FIN_DUMP,               
+    ERROR_FIN_DUMP,   //20            
     MEMORIA_LIBERADA,
     FINALIZAR_PROCESO,
     OK_FIN_PROCESO,
-    SUSPENDER_PROCESO, //20
+    SUSPENDER_PROCESO, 
     REANUDAR_PROCESO,
 
     //KERNEL - CPU
@@ -50,7 +52,14 @@ typedef enum {
 
     //IO - Kernel
     IO_TERMINADA,
-    IO_DESCONECTADA
+    IO_DESCONECTADA,
+
+    //CPU
+    WRITE,
+    READ, //30
+    NOOP,
+    GOTO,
+    INSTRUCCION_INVALIDA
 	
 } op_code;
 

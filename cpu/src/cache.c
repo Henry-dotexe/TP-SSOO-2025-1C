@@ -127,7 +127,7 @@ int cache_entrada_reemplazo_desocupada(t_cache_entrada* tabla_cache) {
     return -1; // No hay entradas desocupadas
 }
 
-void cache_entrada_reemplazar(t_cache_entrada* tabla_cache, int pagina, char* contenido, tipo_instruccion tipo , int pos) {
+void cache_entrada_reemplazar(t_cache_entrada* tabla_cache, int pagina, char* contenido, op_code tipo , int pos) {
 
     tabla_cache[pos].pagina = pagina;
     strncpy(tabla_cache[pos].contenido, contenido, sizeof(tabla_cache[pos].contenido) - 1);

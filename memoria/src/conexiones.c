@@ -54,7 +54,7 @@ void crear_hilo_escucha_kernel(){
 void enviar_configuracion_mmu(int fd_cpu) {
     int tam_pagina = valores_memoria.tam_pagina;
     int cant_niveles = valores_memoria.cantidad_niveles;
-    t_paquete* paquete = crear_paquete(cod_op); //TODO: qué código usamos para enviar config?
+    t_paquete* paquete = crear_paquete(cod_op); //TODO: UTILIZAR MMU_CONFIG COMO COD_OP
     agregar_a_paquete(paquete, &tam_pagina, sizeof(int)); 
     agregar_a_paquete(paquete, &cant_niveles, sizeof(int)); 
     enviar_paquete(paquete, fd_memoria); 
@@ -117,10 +117,10 @@ void* manejar_conexion_cpu(void* arg) {
             case ESCRITURA_MEMORIA:
                 manejar_escritura_memoria(cpu);
                 break;
-            case LECTURA_PAGINA; //TODO Revisar sintaxis 
+            case LECTURA_PAGINA: //TODO Revisar sintaxis 
                 manejar_lectura_pagina(cpu);
                 break;
-            case ACTUALIZACION_PAGINA;
+            case ACTUALIZACION_PAGINA:
                 manejar_actualizacion_pagina(cpu);
                 break;
         }
