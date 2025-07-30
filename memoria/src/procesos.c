@@ -108,7 +108,6 @@ void asignar_marco(t_proceso* proceso, t_list* tabla, int marco) {
         }
     }
     
-    //TODO: implementar error ante que no tenga marcos para asignar?
 
 }
 
@@ -129,10 +128,7 @@ void liberar_memoria(t_proceso* proceso, t_list* tabla){
                     }
                     
                     if (list_find(proceso->marcos_ocupados, es_el_marco_evaluado) != NULL) {
-                        void destruir_marco_enlazado(void* marco_enlazado) {
-                            free(marco_enlazado);
-                        }
-                        list_remove_and_destroy_element(proceso->marcos_ocupados, tabla_a_evaluar->marco, destruir_marco_enlazado); // Eliminar el marco de la lista de marcos ocupados por el proceso
+                        list_remove_and_destroy_element(proceso->marcos_ocupados, tabla_a_evaluar->marco, free); // Eliminar el marco de la lista de marcos ocupados por el proceso
                         bitarray_clean_bit(bitmap_marcos, tabla_a_evaluar->marco);
                         tabla_a_evaluar->marco = -1; // Desasignar el marco
                         cambiar_memoria_disponible(1);

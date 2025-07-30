@@ -15,9 +15,10 @@ int main(int argc, char* argv[]) {
     cargar_configuracion("../memoria.config");
     logger = iniciar_logger("../log_memoria.log", "Modulo MEMORIA", valores_memoria.log_level);
 
+    
     //valores que me facilitan la vida si tengo declarados en algún lado y tengo que ver a donde mover:
-    int cantidad_total_marcos    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;
-    int cantidad_total_bloques   =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;                    
+    cantidad_total_marcos    =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;
+    cantidad_total_bloques   =  valores_memoria.tam_memoria / valores_memoria.tam_pagina;                    
 
     void*           memoria_usuario     = malloc(valores_memoria.tam_memoria);
     t_bitarray      *bitmap_marcos      = inicializar_bitmap(cantidad_total_marcos);
@@ -28,7 +29,7 @@ int main(int argc, char* argv[]) {
 
     //VARIABLES UTILES
 
-
+    
     memoria_disponible  = valores_memoria.tam_memoria;
 
     lista_cpu_activas = list_create();
